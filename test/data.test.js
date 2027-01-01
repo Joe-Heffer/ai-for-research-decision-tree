@@ -182,3 +182,12 @@ test('every cited source is defined, and every source is cited', () => {
   for (const source of cited) assert.ok(Object.values(evidence).includes(source));
   for (const [id, source] of Object.entries(evidence)) assert.ok(cited.includes(source), `${id} is not cited`);
 });
+
+test('recorded reviews name a reviewer and a past date', () => {
+  for (const { id, reviewed } of methods) {
+    if (!reviewed) continue;
+    assert.match(reviewed.date, /^\d{4}-\d{2}-\d{2}$/, `${id} review date`);
+    assert.ok(new Date(reviewed.date) <= new Date(), `${id} review date is in the future`);
+    assert.ok(reviewed.by?.trim(), `${id} reviewer`);
+  }
+});

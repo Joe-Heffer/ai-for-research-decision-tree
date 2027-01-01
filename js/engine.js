@@ -334,6 +334,28 @@ export function decode(hash) {
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 const sentence = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
 
+/** Who last checked a method and when, or that nobody has yet. */
+export function reviewNote({ reviewed }) {
+  if (!reviewed) return 'Not yet reviewed.';
+  const date = new Date(reviewed.date).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  return `Last reviewed on ${date} by ${reviewed.by}.`;
+}
+
+/** A new GitHub issue about one method. It carries nothing about the reader’s answers. */
+export function correctionUrl({ id, name }) {
+  const query = new URLSearchParams({
+    template: 'guidance.yml',
+    title: `Correction: ${name}`,
+    concern: `Method: ${name} (\`${id}\`)\n\n`,
+  });
+  return `https://github.com/Joe-Heffer/ai-for-research-decision-tree/issues/new?${query}`;
+}
+
 /** A Markdown record of the answers and the reasoning, for a proposal, methods section or data plan. */
 export function toMarkdown(rawAnswers, date) {
   const { answers, path, next } = walk(rawAnswers);
@@ -368,6 +390,8 @@ export function toMarkdown(rawAnswers, date) {
           '',
           method.summary,
           '',
+          `${reviewNote(method)} Scores are expert judgement and have not been empirically validated.`,
+          '',
         ]
       : [
           `## Recommended: ${method.name}`,
@@ -375,6 +399,8 @@ export function toMarkdown(rawAnswers, date) {
           `${method.summary} (${band(best)})`,
           '',
           method.how,
+          '',
+          `${reviewNote(method)} Scores are expert judgement and have not been empirically validated.`,
           '',
           ...best.reasons
             .filter((r) => r.points)
