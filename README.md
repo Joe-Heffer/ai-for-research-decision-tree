@@ -22,7 +22,11 @@ python3 -m http.server 8000
 
 Then open <http://localhost:8000>.
 
-To host it on GitHub Pages, go to **Settings → Pages**, choose **Deploy from a branch**, and pick the branch and the `/ (root)` folder.
+### GitHub Pages
+
+The workflow in `.github/workflows/pages.yml` runs the tests and then publishes the site each time `main` changes. It publishes `index.html`, `css`, `js` and `assets`, so add any new top-level site folder to the workflow.
+
+Before the first deployment, go to **Settings → Pages** and set **Source** to **GitHub Actions**. A private repository needs a paid GitHub plan to use Pages, and the published site is usually public even when the repository is private.
 
 ## How it decides
 
