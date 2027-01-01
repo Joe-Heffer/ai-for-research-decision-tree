@@ -1,0 +1,16 @@
+name: Accessibility problem
+description: Something is hard to read or use
+labels: [accessibility]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is difficult?
+      description: Say which part of the page and what gets in your way.
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Browser, device and assistive technology
+      placeholder: Safari on iPhone with VoiceOver
