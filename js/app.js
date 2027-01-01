@@ -184,7 +184,7 @@ function pointsList(reasons, kind) {
     .sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
   if (!chosen.length)
     return `<p>${kind === 'up' ? 'Nothing in its favour from your answers so far.' : 'None of your answers count against it so far.'}</p>`;
-  return `<ul class="points">${list(chosen, (r) => `<li class="${kind}"><b>${signed(r.points)}</b><span>${prose(sentence(r.text))}</span></li>`)}</ul>`;
+  return `<ul class="points">${list(chosen, (r) => `<li class="${kind}"><b>${signed(r.points)}</b><span>${prose(sentence(r.text))} <small class="source">${r.source ? `Evidence: ${anchor(r.source)}` : 'Judgement'}</small></span></li>`)}</ul>`;
 }
 
 /** The body shared by the main recommendation and the details window. */

@@ -182,8 +182,8 @@ export function score(method, answers) {
   const reasons = [];
   if (answers.goal) reasons.push(goalReason(method, answers));
   if (answers.data) reasons.push(dataReason(method, answers));
-  for (const [condition, points, text] of method.rules) {
-    if (matches(condition, answers)) reasons.push({ points, text });
+  for (const [condition, points, text, source] of method.rules) {
+    if (matches(condition, answers)) reasons.push({ points, text, source });
   }
   reasons.push(...traitReasons(method, answers));
 
@@ -402,7 +402,9 @@ export function toMarkdown(rawAnswers, date) {
           '',
           `${reviewNote(method)} Scores are expert judgement and have not been empirically validated.`,
           '',
-          ...best.reasons.filter((r) => r.points).map((r) => `* ${signed(r.points)}: ${sentence(r.text)}`),
+          ...best.reasons
+            .filter((r) => r.points)
+            .map((r) => `* ${signed(r.points)}: ${sentence(r.text)} (${r.source ? link(r.source) : 'judgement'})`),
           '',
         ]),
     '### When to look elsewhere',
@@ -456,7 +458,7 @@ export function toMarkdown(rawAnswers, date) {
     '',
     ...method.reading.map((r) => `* ${link(r)}`),
     '',
-    'The scoring weights reflect expert judgement informed by the cited literature rather than empirical calibration. Treat this record as a structured starting point for review.',
+    'All point values are expert judgement and have not been empirically calibrated. A linked source supports the reason beside it, not its number of points. Treat this record as a structured starting point for review.',
     '',
   ];
   return lines.join('\n');

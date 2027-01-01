@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { baselines, checks, examples, labelling, skillsAdvice } from '../js/data/advice.js';
+import { evidence } from '../js/data/evidence.js';
 import { families, methods } from '../js/data/methods.js';
 import { questions } from '../js/data/questions.js';
 import { diagram, diagrams } from '../js/diagrams.js';
@@ -174,6 +175,12 @@ test('text shown to people uses typographic quotation marks', () => {
   look(methods, 'methods');
   look([baselines, checks, examples, labelling, skillsAdvice], 'advice');
   for (const [id, d] of Object.entries(diagrams)) look(d.caption, `diagram ${id}`);
+});
+
+test('every cited source is defined, and every source is cited', () => {
+  const cited = methods.flatMap((m) => m.rules.filter((r) => r.length > 3).map((r) => r[3]));
+  for (const source of cited) assert.ok(Object.values(evidence).includes(source));
+  for (const [id, source] of Object.entries(evidence)) assert.ok(cited.includes(source), `${id} is not cited`);
 });
 
 test('recorded reviews name a reviewer and a past date', () => {

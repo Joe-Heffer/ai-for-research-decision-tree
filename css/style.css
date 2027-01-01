@@ -544,6 +544,11 @@ h1 {
 .points b {
   font-variant-numeric: tabular-nums;
 }
+.points .source {
+  display: block;
+  color: var(--soft);
+}
+
 .points .up b {
   color: light-dark(#1b6b45, #84cfa2);
 }
