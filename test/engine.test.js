@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BANDS, baseline, checklist, decode, encode, rank, recommend, remaining, toMarkdown, walk, whatWouldChange,
+  BANDS, baseline, checklist, decode, encode, journey, rank, recommend, remaining, toMarkdown, walk, whatWouldChange,
 } from '../js/engine.js';
 import { readFile } from 'node:fs/promises';
 import { examples } from '../js/data/advice.js';
@@ -140,4 +140,21 @@ test('the summary records the answers and the recommendation', () => {
   assert.ok(text.includes(baseline(examples[1].answers)));
   assert.doesNotMatch(text, /undefined|null|provisional/);
   assert.match(toMarkdown({ goal: 'classify' }, '1 January 2027'), /provisional/);
+});
+
+test('the journey replays the answers and ends at the recommendation', () => {
+  assert.deepEqual(journey({}), []);
+  for (const { answers } of examples) {
+    const steps = journey(answers);
+    const final = rank(answers).filter((r) => !r.ruledOut);
+    assert.deepEqual(steps.map((s) => s.question), walk(answers).path);
+    assert.equal(steps.at(-1).leader, final[0].method);
+    assert.equal(steps.at(-1).points, final[0].points);
+    let left = methods.length;
+    for (const step of steps) {
+      left -= step.removed.length;
+      assert.equal(step.left, left, 'a method that was ruled out must stay out');
+    }
+  }
+  assert.equal(journey({ goal: 'classify', data: null })[1].option, null);
 });

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { questions } from '../js/data/questions.js';
 import { families, methods } from '../js/data/methods.js';
 import { baselines, checks, examples } from '../js/data/advice.js';
+import { diagram, diagrams } from '../js/diagrams.js';
 import { baseline, optionsFor, rank, walk } from '../js/engine.js';
 
 const ids = new Map(questions.map((q) => [q.id, new Set(q.options.map((o) => o.id))]));
@@ -62,6 +63,14 @@ test('methods are well formed', () => {
       assert.ok(label);
       assert.ok(url === null || url.startsWith('https://'), `${m.id} ${label}`);
     }
+  }
+});
+
+test('every method has a diagram with a caption', () => {
+  assert.deepEqual(Object.keys(diagrams).sort(), methods.map((m) => m.id).sort());
+  for (const m of methods) {
+    assert.ok(diagrams[m.id].caption, `${m.id} caption`);
+    assert.doesNotMatch(diagram(m.id), /NaN|undefined|Infinity/, `${m.id} drawing`);
   }
 });
 
@@ -138,4 +147,5 @@ test('text shown to people uses typographic quotation marks', () => {
   look(families, 'families');
   look(methods, 'methods');
   look([baselines, checks, examples], 'advice');
+  for (const [id, d] of Object.entries(diagrams)) look(d.caption, `diagram ${id}`);
 });

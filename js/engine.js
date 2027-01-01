@@ -203,6 +203,35 @@ export function whatWouldChange(rawAnswers) {
   return changes;
 }
 
+/**
+ * Replay the answers in order. Each step records the methods that the answer
+ * ruled out, how many are left, and which method led once it was given.
+ */
+export function journey(rawAnswers) {
+  const { answers, path } = walk(rawAnswers);
+  const soFar = {};
+  let open = methods;
+  let leader = null;
+  return path.map((question) => {
+    soFar[question.id] = answers[question.id];
+    const left = rank(soFar).filter((r) => !r.ruledOut);
+    const now = left.map((r) => r.method);
+    const step = {
+      question,
+      option: getOption(question.id, answers[question.id]) ?? null,
+      removed: open.filter((m) => !now.includes(m)),
+      left: now.length,
+      leader: left[0].method,
+      points: left[0].points,
+      tied: left.filter((r) => r.points === left[0].points).length - 1,
+      changed: left[0].method !== leader,
+    };
+    open = now;
+    leader = step.leader;
+    return step;
+  });
+}
+
 /** The software worth showing for this kind of data. */
 export function toolsFor(method, answers) {
   const fitting = method.tools.filter(([, , data]) => !data || !answers.data || data.includes(answers.data));

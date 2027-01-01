@@ -5,6 +5,8 @@ An interactive guide to choosing an appropriate AI, neural network or statistica
 Answer up to ten questions about your goal, data and constraints. The tool compares 32 methods — from linear regression to neural operators — and shows:
 
 * the strongest fit, how it works in plain English, and every reason for and against it
+* a small diagram of the method
+* how each answer narrowed the field and which method led at each step
 * close alternatives, what each is, and the main trade-off that ranked it lower
 * which single change in your circumstances would put a different method on top
 * a simple baseline to beat and a tailored checklist before you start
@@ -44,6 +46,7 @@ You can edit the guidance without touching the rest of the code.
 | `js/data/methods.js` | Method families (`description`), methods (`summary`, `how`, `avoid`, `steps`), rules, software and reading |
 | `js/data/advice.js` | Baselines, pre-flight checks, and worked examples (`takeaway`) |
 | `js/engine.js` | Scoring, ranking, shared links and the Markdown summary |
+| `js/diagrams.js` | A captioned drawing for each method. A new method needs one |
 | `js/tree.js` | The drawing of the tree |
 | `js/app.js` | The page and interactive guides |
 
@@ -63,7 +66,7 @@ The tests need Node.js 22 or later.
 npm test
 ```
 
-They check that the data files are consistent, that every combination of goal and data leads to a recommendation, and that about 40 described projects get the method a knowledgeable colleague would suggest. If you change the points and one of those fails, decide whether the rule or the expectation is wrong.
+They check that the data files are consistent, that every method has a diagram, that every combination of goal and data leads to a recommendation, and that about 40 described projects get the method a knowledgeable colleague would suggest. If you change the points and one of those fails, decide whether the rule or the expectation is wrong.
 
 ## Privacy
 
