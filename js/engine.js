@@ -5,10 +5,10 @@
  * skipped is stored as null, which counts as answered but matches no rule.
  */
 
-import { baselines, checks, labelFirst } from './data/advice.js';
+import { baselines, checks, labelling, skillsAdvice } from './data/advice.js';
 import { methods } from './data/methods.js';
-import { labelling, noLabelling, plans } from './data/planning.js';
-import { questions } from './data/questions.js';
+import { labellingMinutes, noLabelling, plans } from './data/planning.js';
+import { LABELLED, questions } from './data/questions.js';
 import { AUTHOR, SITE, TITLE, VERSION, YEAR } from './version.js';
 
 export const START = 50;
@@ -104,6 +104,9 @@ export function remaining(answers) {
 function traitReasons(method, answers) {
   const reasons = [];
   const add = (points, text) => reasons.push({ points, text });
+
+  if (method.needsLabels && answers.size === 'none' && LABELLED.includes(answers.goal))
+    add(-30, 'Cannot be trained until you have labelled examples');
 
   const computeGap = COMPUTE.indexOf(method.compute) - COMPUTE.indexOf(answers.compute);
   if (answers.compute && computeGap > 0) {
@@ -214,17 +217,51 @@ export function rank(rawAnswers) {
     );
 }
 
-/** What the results page shows at the top. `best` is undefined when every method is ruled out: see nextLabels. */
+/** The amounts of labelled data worth aiming for, smallest first. */
+const TARGET_SIZES = ['hundreds', 'thousands', 'many'];
+
+/**
+ * The method to plan for when nothing is labelled yet, and the smallest amount of labelled
+ * data that makes it workable. When no amount does, the highest-scoring method, marked as weak.
+ */
+function planLabels(answers) {
+  const choices = TARGET_SIZES.map((size) => ({ size, result: rank({ ...answers, size })[0] }));
+  const workable = choices.find(({ result }) => result.points >= BANDS[1].min);
+  const { size, result } = workable ?? choices.sort((a, b) => b.result.points - a.result.points)[0];
+  return { method: result.method, option: getOption('size', size), weak: !workable };
+}
+
+/**
+ * What the results page shows at the top. `labelFirst` is set when there are no
+ * labelled examples and nothing fits without them: see planLabels. `best` is
+ * undefined when every method is ruled out, and labelFirst is then always set.
+ */
 export function recommend(rawAnswers) {
-  const all = rank(rawAnswers);
+  const { answers } = walk(rawAnswers);
+  const all = rank(answers);
   const open = all.filter((r) => !r.ruledOut);
   const [best, ...rest] = open;
-  const alternatives = rest.filter((r) => r.band !== 'weak').slice(0, 3);
+  const unlabelled = answers.size === 'none' && LABELLED.includes(answers.goal);
+  const labelFirst =
+    unlabelled && (!best || best.method.needsLabels || best.band === 'weak') ? planLabels(answers) : null;
   return {
     all,
     best,
-    alternatives: alternatives.length ? alternatives : rest.slice(0, 1),
+    labelFirst,
+    alternatives: labelFirst ? [] : rest.filter((r) => r.band !== 'weak').slice(0, 3),
     close: Boolean(rest[0]) && best.points - rest[0].points < CLOSE,
+  };
+}
+
+/** Where to turn when the method needs more skill than is to hand. Null when it does not. */
+export function skillsHelp(method, rawAnswers) {
+  const { answers } = walk(rawAnswers);
+  if (!answers.skills || SKILLS.indexOf(method.skills) <= SKILLS.indexOf(answers.skills)) return null;
+  const tools = answers.skills === 'none' ? skillsAdvice.tools.filter(([c]) => matches(c, answers)) : [];
+  return {
+    text: skillsAdvice.text[method.skills],
+    tools: tools.map(([, ...tool]) => tool),
+    people: skillsAdvice.people,
   };
 }
 
@@ -234,14 +271,19 @@ export function recommend(rawAnswers) {
  */
 export function whatWouldChange(rawAnswers) {
   const { answers } = walk(rawAnswers);
-  const current = recommend(answers).best?.method.id;
+  /* Advice to label first counts as having no method on top. */
+  const leader = (given) => {
+    const { best, labelFirst } = recommend(given);
+    return labelFirst ? null : best.method;
+  };
+  const current = leader(answers);
   const changes = [];
   for (const question of questions) {
     if (!CHANGEABLE.includes(question.id) || !matches(question.when, answers)) continue;
     for (const option of optionsFor(question, answers)) {
       if (option.id === answers[question.id]) continue;
-      const { best } = recommend({ ...answers, [question.id]: option.id });
-      if (best && best.method.id !== current) changes.push({ question, option, method: best.method });
+      const method = leader({ ...answers, [question.id]: option.id });
+      if (method && method !== current) changes.push({ question, option, method });
     }
   }
   return changes;
@@ -336,18 +378,21 @@ function timeRange(low, high) {
 }
 
 function labellingEffort(method, answers) {
-  const minutes = labelling.find(([c]) => matches(c, answers))?.[1];
+  const minutes = labellingMinutes.find(([c]) => matches(c, answers))?.[1];
   const wanted = plans[method.id].labels;
-  if (!minutes || !wanted) return { value: 'None by hand', note: noLabelling.find(([c]) => matches(c, answers))[1] };
+  if (!minutes || !wanted)
+    return { byHand: false, value: 'None by hand', note: noLabelling.find(([c]) => matches(c, answers))[1] };
 
   const have = AT_LEAST[answers.size] ?? 0;
   const [low, high] = wanted.map((n) => Math.max(0, n - have));
   if (!high)
     return {
+      byHand: true,
       value: 'No more needed',
       note: 'Your existing labels should be enough. Check their quality and keep some aside for testing.',
     };
   return {
+    byHand: true,
     value: low ? `${count(low)} to ${count(high)} more items` : `Up to ${count(high)} more items`,
     note: `${timeRange((low * minutes[0]) / 60, (high * minutes[1]) / 60)} for one person${
       have ? `, if you already have ${count(have)}` : ', starting from none'
@@ -390,22 +435,12 @@ export function effortFor(method, rawAnswers) {
   };
 }
 
-/**
- * For answers that rule every method out because nothing is labelled: the smallest amount of
- * labelled data that makes a method at least workable, that method, and the effort to get there.
- * When labels alone are not enough, the highest-scoring method instead, marked as weak.
- */
-export function nextLabels(rawAnswers) {
+/** How much to label for the method that labelFirst names. */
+export function labelGoal({ method, option }, rawAnswers) {
   const { answers } = walk(rawAnswers);
-  if (recommend(answers).best) return null;
-  const choices = optionsFor(getQuestion('size'), answers)
-    .map((option) => ({ option, best: recommend({ ...answers, size: option.id }).best }))
-    .filter((c) => c.best);
-  const workable = choices.find((c) => c.best.band !== 'weak');
-  const chosen = workable ?? choices.sort((x, y) => y.best.points - x.best.points)[0];
-  if (!chosen) return null;
-  const { method } = chosen.best;
-  return { option: chosen.option, method, weak: !workable, effort: effortFor(method, answers).labelling };
+  const effort = labellingEffort(method, answers);
+  /* Outcomes that nobody labels by hand still have to be collected. */
+  return effort.byHand ? effort : { ...effort, value: `At least ${count(AT_LEAST[option.id])} examples` };
 }
 
 /** What the labels would achieve, for the page and the written summary. */
@@ -513,11 +548,11 @@ const PRIVACY_PLAN = {
   restricted: 'Data will stay inside a secure research environment.',
 };
 
-/** A short first draft for a methods section or grant application, meant to be edited. Null when no method fits. */
+/** A short first draft for a methods section or grant application, meant to be edited. Null when labelling comes first. */
 export function methodsParagraph(rawAnswers) {
   const { answers } = walk(rawAnswers);
-  const { best, alternatives } = recommend(answers);
-  if (!best) return null;
+  const { best, alternatives, labelFirst } = recommend(answers);
+  if (labelFirst) return null;
   const { method } = best;
   const goal = getOption('goal', answers.goal).short;
   const data = getOption('data', answers.data)?.short;
@@ -537,10 +572,7 @@ export function methodsParagraph(rawAnswers) {
     .map((r) => lowerFirst(ours(r.text)).replace(/\.$/, ''));
   if (reasons.length) text.push(`The main considerations in its favour were as follows: ${reasons.join('; ')}.`);
 
-  const others = alternatives
-    .filter((r) => r.band !== 'weak')
-    .slice(0, 2)
-    .map((r) => plans[r.method.id].phrase);
+  const others = alternatives.slice(0, 2).map((r) => plans[r.method.id].phrase);
   if (others.length === 1) text.push(`The closest alternative was ${others[0]}.`);
   if (others.length === 2) text.push(`The closest alternatives were ${others.join(', and ')}.`);
 
@@ -583,35 +615,41 @@ const checkLines = (answers) => [
   '',
 ];
 
-/** The middle of the summary when every method is ruled out. */
-function labelFirstLines(answers, path) {
-  const target = nextLabels(answers);
+function skillsLines(method, answers) {
+  const help = skillsHelp(method, answers);
+  if (!help) return [];
+  const item = ([label, url, note]) => `* ${markdownLink([label, url])}: ${note}`;
+  return ['## Filling the skills gap', '', help.text, '', ...[...help.tools, ...help.people].map(item), ''];
+}
+
+/** The middle of the summary when labelling has to come before any model. */
+function labelFirstLines(target, answers, path) {
+  const goal = labelGoal(target, answers);
   return [
-    `## ${labelFirst.title}`,
+    `## Recommended: ${labelling.title}`,
     '',
-    `${labelFirst.lead} ${ours(labelFirst.why).replace('You have', 'We have')}`,
-    '',
-    '### First steps',
-    '',
-    ...labelFirst.steps.map((s, i) => `${i + 1}. ${s}`),
+    `${labelling.status}. ${labelling.summary}`,
     '',
     '### Baseline to beat',
     '',
     baseline(answers) ?? 'The simplest method your field already accepts.',
     '',
+    '### First steps',
+    '',
+    ...labelling.steps.map((s, i) => `${i + 1}. ${s}`),
+    '',
+    `Software: ${labelling.tools.map(markdownLink).join(', ')}`,
+    '',
     '### Main risk',
     '',
-    labelFirst.risk,
+    labelling.risk,
     '',
-    ...(target
-      ? [
-          '### What to aim for',
-          '',
-          `* **Method to plan for:** ${target.method.name}. ${labelTarget(target)}`,
-          `* **Labelling:** ${target.effort.value}. ${target.effort.note}`,
-          '',
-        ]
-      : []),
+    '### What to aim for',
+    '',
+    `* **Labelling:** ${goal.value}. ${goal.note}`,
+    `* **Method to plan for:** ${target.method.name}. ${labelTarget(target)}`,
+    '',
+    ...skillsLines(target.method, answers),
     ...situationLines(answers, path),
     ...flipLines(whatWouldChange(answers), '## What would make a method possible'),
     ...checkLines(answers),
@@ -684,6 +722,7 @@ function methodLines(answers, path) {
     '',
     `Software: ${toolsFor(best.method, answers).map(markdownLink).join(', ')}`,
     '',
+    ...skillsLines(best.method, answers),
     ...(alternatives.length
       ? [
           '## Also consider',
@@ -707,7 +746,7 @@ function methodLines(answers, path) {
  */
 export function toMarkdown(rawAnswers, date, site = SITE) {
   const { answers, path, next } = walk(rawAnswers);
-  const { best } = recommend(answers);
+  const { labelFirst } = recommend(answers);
   const lines = [
     '# Choice of AI method',
     '',
@@ -715,7 +754,7 @@ export function toMarkdown(rawAnswers, date, site = SITE) {
     '',
     `Check or change these answers: <${linkTo(answers, site)}>`,
     '',
-    ...(best ? methodLines(answers, path) : labelFirstLines(answers, path)),
+    ...(labelFirst ? labelFirstLines(labelFirst, answers, path) : methodLines(answers, path)),
     '## How to cite the tool',
     '',
     citation(date),

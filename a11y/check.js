@@ -26,10 +26,25 @@ const states = [
   { name: 'full recommendation', hash: answered, ready: '.verdict' },
   { name: 'no method fits', hash: 'a-gl-bo-ds-n0-un-sl-yo-cl-kn', ready: '.verdict' },
   {
+    name: 'tree',
+    hash: partial,
+    ready: '.tree button',
+    act: async (page) => {
+      /* The tree starts hidden on a narrow screen. */
+      const link = page.getByRole('button', { name: 'Show the tree' });
+      if (await link.isVisible()) await link.click();
+    },
+  },
+  {
     name: 'revising an answer',
     hash: answered,
     ready: '.options [aria-pressed="true"]',
-    act: (page) => page.click('#card [data-open]'),
+    act: async (page) => {
+      /* The answers start folded on a narrow screen. */
+      const folded = page.locator('#card .chosen summary');
+      if (await folded.isVisible()) await folded.click();
+      await page.click('#card [data-open]');
+    },
   },
   {
     name: 'method details',

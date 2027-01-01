@@ -61,13 +61,14 @@ Content is separated from the application logic:
 | `js/data/advice.js` | Baselines, pre-flight checks, and worked examples |
 | `js/data/planning.js` | Data needs, effort ranges, and the main risk for each method |
 | `js/version.js` | Version and citation details (keep the version in step with `package.json`, and raise it when the scoring or advice changes) |
+| `js/data/glossary.js` | Plain-English meanings of hard terms |
 | `js/diagrams.js` | Captioned diagrams (required for every method) |
 | `js/engine.js` | Scoring, ranking, shared links, and Markdown export |
 | `js/tree.js` / `js/app.js` | Tree visualisation and page UI |
 
 ### Deployment
 
-Pushing to `main` lints, runs tests, checks accessibility, and deploys the site to GitHub Pages via `.github/workflows/pages.yml`.
+Pull requests are linted, tested and checked for accessibility. Pushing a change to the site (or to the workflow) on `main` repeats those checks and deploys to GitHub Pages via `.github/workflows/pages.yml`. To deploy by hand, run the workflow from the Actions tab.
 
 ## Privacy
 

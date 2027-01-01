@@ -5,6 +5,7 @@
  * key     One letter used in shared links. Never reuse or change one.
  * text    The question. Either a string or { default, <goal id>: … } to vary by goal.
  * help    Optional explanation, in the same two forms as text.
+ * tip     Optional advice for someone unsure of the answer, in the same forms. Always on show.
  * when    Optional condition. The question is only asked when it holds.
  * options id     Stable identifier used by the rules.
  *         code   One or two characters used in shared links. Never reuse or change one.
@@ -19,7 +20,8 @@
  * An array of conditions matches when any one of them does.
  */
 
-const LABELLED = ['classify', 'regress', 'locate'];
+/** The goals that learn from labelled examples. */
+export const LABELLED = ['classify', 'regress', 'locate'];
 
 export const questions = [
   {
@@ -201,7 +203,7 @@ export const questions = [
         id: 'faster',
         code: 'f',
         label: 'The same answers, much faster',
-        hint: 'A surrogate or emulator to evaluate thousands of times',
+        hint: 'A quick stand-in for the simulator, to run thousands of times',
         short: 'a fast emulator',
       },
       {
@@ -387,6 +389,15 @@ export const questions = [
       optimise: 'How many trials can you afford?',
       generate: 'How many examples can you learn from?',
     },
+    tip: {
+      default:
+        'Count independent units, not readings. 10 patients with 1,000 readings each is 10. Photos of 50 plants, 20 per plant, is 50.',
+      forecast: 'Count time points. Daily readings for two years is about 730, however many sensors took them.',
+      extract: 'Count documents, not passages or codes. 30 interviews with 200 coded quotes each is 30.',
+      simulate: 'Count separate simulator runs or sensor readings. One run saved at 1,000 time steps is one run.',
+      optimise:
+        'Count the separate trials you can pay for. Three replicates of one condition use three trials of budget.',
+    },
     help: {
       default:
         'Count independent sampling units — people, sites or specimens — not repeated measurements of the same unit (which cause pseudoreplication and inflate accuracy). Complex models easily memorise small datasets instead of learning general rules.',
@@ -426,6 +437,7 @@ export const questions = [
     key: 'p',
     name: 'Existing models',
     text: 'Has someone already trained a model on data like yours?',
+    tip: 'Not sure? Search Hugging Face and recent papers for your type of data. If you find nothing in half an hour, skip this question.',
     help: 'Transfer learning — starting from a model already trained on vast related datasets — often cuts the labels and computing you need by orders of magnitude. Check Hugging Face and recent papers in your field before assuming you must train from scratch.',
     when: [
       {

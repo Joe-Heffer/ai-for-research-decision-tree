@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { baselines, checks, examples, labelFirst } from '../js/data/advice.js';
+import { baselines, checks, examples, labelling, skillsAdvice } from '../js/data/advice.js';
 import { families, methods } from '../js/data/methods.js';
-import { labelling, noLabelling, plans } from '../js/data/planning.js';
+import { labellingMinutes, noLabelling, plans } from '../js/data/planning.js';
 import { questions } from '../js/data/questions.js';
 import { diagram, diagrams } from '../js/diagrams.js';
 import { baseline, optionsFor, rank, walk } from '../js/engine.js';
@@ -95,7 +95,7 @@ test('every method has a diagram with a caption', () => {
 });
 
 test('advice is well formed', () => {
-  for (const [c] of [...baselines, ...checks]) checkCondition(c, 'advice');
+  for (const [c] of [...baselines, ...checks, ...skillsAdvice.tools]) checkCondition(c, 'advice');
   for (const e of examples) {
     assert.ok(methods.some((m) => m.id === e.expect));
     assert.ok(e.takeaway, `${e.title} takeaway`);
@@ -173,8 +173,8 @@ test('text shown to people uses typographic quotation marks', () => {
   look(questions, 'questions');
   look(families, 'families');
   look(methods, 'methods');
-  look([baselines, checks, examples, labelFirst], 'advice');
-  look([plans, labelling, noLabelling], 'planning');
+  look([baselines, checks, examples, labelling, skillsAdvice], 'advice');
+  look([plans, labellingMinutes, noLabelling], 'planning');
   for (const [id, d] of Object.entries(diagrams)) look(d.caption, `diagram ${id}`);
 });
 
@@ -190,5 +190,5 @@ test('every method has a complete plan', () => {
     const { goals } = methods.find((m) => m.id === id);
     if (['classify', 'locate', 'extract', 'convert'].some((g) => g in goals)) assert.ok(p.labels, `${id} labels`);
   }
-  for (const [c] of [...labelling, ...noLabelling]) checkCondition(c, 'planning');
+  for (const [c] of [...labellingMinutes, ...noLabelling]) checkCondition(c, 'planning');
 });

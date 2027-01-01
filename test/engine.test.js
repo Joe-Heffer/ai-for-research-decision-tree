@@ -17,10 +17,10 @@ import {
   journey,
   linkTo,
   methodsParagraph,
-  nextLabels,
   rank,
   recommend,
   remaining,
+  skillsHelp,
   toMarkdown,
   walk,
   whatWouldChange,
@@ -323,23 +323,22 @@ test('effort reflects the labels, skills and data rules in the answers', () => {
 
 test('asks for labels first when every method needs them', () => {
   const answers = { goal: 'locate', loctask: 'outline', data: 'series', size: 'none', unlabelled: 'no' };
-  assert.equal(recommend(answers).best, undefined);
-  assert.equal(nextLabels(answers).method.id, 'unet');
-  assert.equal(nextLabels(answers).option.id, 'tens');
+  const { best, labelFirst } = recommend(answers);
+  assert.equal(best, undefined);
+  assert.equal(labelFirst.method.id, 'unet');
+  assert.equal(labelFirst.option.id, 'hundreds');
+  assert.equal(labelFirst.weak, false);
   assert.equal(methodsParagraph(answers), null);
   assert.equal(journey(answers).at(-1).leader, null);
   assert.ok(whatWouldChange(answers).some((c) => c.question.id === 'size'));
   const text = toMarkdown(answers, '1 January 2027');
-  assert.match(text, /## No method fits yet/);
-  assert.match(text, /Label some data first/);
+  assert.match(text, /No method fits yet/);
   assert.ok(text.includes(encode(answers)));
-  assert.doesNotMatch(text, /undefined|null|## Recommended|Draft methods/);
-  assert.equal(nextLabels(examples[0].answers), null);
+  assert.doesNotMatch(text, /undefined|null|Draft methods/);
 
-  assert.equal(nextLabels(answers).weak, false);
-  const limited = { ...answers, stakes: 'low', privacy: 'open', compute: 'laptop', skills: 'none' };
-  assert.equal(nextLabels({ ...limited, loctask: 'count' }).weak, true);
-  assert.match(toMarkdown({ ...limited, loctask: 'count' }, '1 January 2027'), /still be a poor fit/);
+  const limited = { ...answers, loctask: 'count', stakes: 'low', privacy: 'open', compute: 'laptop', skills: 'none' };
+  assert.equal(recommend(limited).labelFirst.weak, true);
+  assert.match(toMarkdown(limited, '1 January 2027'), /still be a poor fit/);
 });
 
 test('only missing labels can rule every method out, and there is always a way forward', () => {
@@ -370,10 +369,42 @@ test('only missing labels can rule every method out, and there is always a way f
     } else if (!recommend(answers).best) {
       found += 1;
       assert.equal(answers.size, 'none', JSON.stringify(answers));
-      assert.ok(nextLabels(answers), JSON.stringify(answers));
+      assert.ok(recommend(answers).labelFirst, JSON.stringify(answers));
       assert.ok(baseline(answers));
     }
   };
   visit({});
   assert.ok(found > 0);
+});
+
+const noLabels = { goal: 'classify', data: 'table', size: 'none', compute: 'laptop', skills: 'none' };
+
+test('with no labels and no label-free method, the advice is to label first', () => {
+  const result = recommend(noLabels);
+  assert.ok(result.labelFirst);
+  assert.deepEqual(result.alternatives, []);
+  assert.ok(result.best.reasons.some((r) => r.points < 0 && /labelled examples/.test(r.text)));
+  assert.match(toMarkdown(noLabels, '1 January 2027'), /## Recommended: Label some examples first/);
+});
+
+test('a method that needs no labels is recommended ahead of labelling', () => {
+  const result = recommend({ goal: 'classify', data: 'text', size: 'none', pretrained: 'similar', ...easy });
+  assert.equal(result.labelFirst, null);
+  assert.equal(result.best.method.id, 'llm');
+});
+
+test('alternatives are never poor fits', () => {
+  for (const { answers } of examples) {
+    for (const r of recommend(answers).alternatives) assert.notEqual(r.band, 'weak');
+  }
+});
+
+test('missing skills bring up tools and people', () => {
+  const glm = methods.find((m) => m.id === 'glm');
+  assert.deepEqual(
+    skillsHelp(glm, noLabels).tools.map(([name]) => name),
+    ['JASP', 'Orange'],
+  );
+  assert.equal(skillsHelp(glm, { ...noLabels, skills: 'code' }), null);
+  assert.match(toMarkdown(noLabels, '1 January 2027'), /research software engineer/);
 });

@@ -61,19 +61,6 @@ export const baselines = [
   ],
 ];
 
-/** Shown in place of a method when every method needs labels and there are none yet. */
-export const labelFirst = {
-  title: 'No method fits yet',
-  lead: 'Label some data first.',
-  why: 'Every method for this task learns from labelled examples, or needs a large unlabelled pool or an existing model to start from. You have none of these yet.',
-  steps: [
-    'Write a short labelling guide that defines each thing you are looking for, with examples of difficult cases.',
-    'Have two people label the same 50 items independently, compare their labels, and revise the guide where they disagree.',
-    'Label a first batch that covers every site, instrument and condition you plan to study, then come back and change your answer on the amount of data.',
-  ],
-  risk: 'Labels made before the guide is settled are inconsistent, and the time spent on them is lost.',
-};
-
 /** Every entry whose condition matches is shown. */
 export const checks = [
   [
@@ -153,6 +140,52 @@ export const checks = [
     ['REFORMS (2024)', 'https://doi.org/10.1126/sciadv.adk3452'],
   ],
 ];
+
+/** Shown in place of a method when there are no labels and nothing fits without them. */
+export const labelling = {
+  status: 'No method fits yet',
+  title: 'Label some examples first',
+  summary:
+    'You have no labelled examples, and none of the methods that suit your answers can learn this task without them. Label a sample before choosing a model.',
+  steps: [
+    'Write down what each label or value means, with examples of difficult cases.',
+    'Label a random sample, aiming for at least 100 independent examples.',
+    'Have a second person label part of the same sample and measure how often you agree.',
+    'Set some labelled examples aside for the final test, then answer these questions again with your new count.',
+  ],
+  risk: 'Labels made before the definitions are settled are inconsistent, and the time spent on them is lost.',
+  tools: [
+    ['A spreadsheet, for tables', null],
+    ['Label Studio (images, text, audio and time series)', 'https://labelstud.io/'],
+  ],
+};
+
+/** Shown when a method needs more skill than the person has. */
+export const skillsAdvice = {
+  text: {
+    code: 'This method needs someone who writes Python or R. Find that help before you start, or try a graphical tool that fits simpler models.',
+    deep: 'This method needs someone who has trained neural networks. Find that help before you start.',
+  },
+  /* [condition, name, address, note]. Offered only when nobody writes code. */
+  tools: [
+    [{ data: ['table'] }, 'JASP', 'https://jasp-stats.org/', 'free point-and-click statistics, including regression.'],
+    [
+      { data: ['table', 'image', 'text'] },
+      'Orange',
+      'https://orangedatamining.com/',
+      'free visual machine learning, with add-ons for images and text.',
+    ],
+  ],
+  /* [name, address, note] */
+  people: [
+    [
+      'A research software engineer',
+      'https://society-rse.org/',
+      'ask whether your institution has a central team. The Society of Research Software Engineering is a place to start.',
+    ],
+    ['A statistics consultancy', null, 'many universities run one, or a drop-in clinic, for staff and students.'],
+  ],
+};
 
 /** Worked examples. The expected method is checked by the tests. */
 export const examples = [

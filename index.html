@@ -14,10 +14,16 @@
     <div class="ask">
       <h1>Which AI method fits your research?</h1>
       <p class="lede">Answer up to ten questions about your goal, data and constraints. Unsuitable methods drop back to bare twigs, while strong candidates come into flower — select any branch to see how it works.</p>
+      <details id="examples-box" class="examples">
+        <summary>Start from an example like mine</summary>
+        <p>Open a research scenario to see its result, then change the answers to match your project.</p>
+        <ul id="examples"></ul>
+      </details>
       <div id="card" class="card"></div>
       <p id="status" class="status" role="status"></p>
     </div>
     <div class="canopy">
+      <button type="button" id="show-tree" class="plain show-tree" aria-expanded="false">Show the tree</button>
       <button type="button" id="skip-tree" class="skip">Skip the tree</button>
       <!-- biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls, and this is a drawing of buttons -->
       <div id="tree" class="tree" role="group" aria-label="All methods. Choose one to see how it scores."></div>
@@ -26,14 +32,6 @@
   </section>
 
   <section id="results" class="results" aria-label="Recommendation" tabindex="-1" hidden></section>
-
-  <section class="examples" aria-labelledby="examples-title">
-    <div class="inner">
-      <h2 id="examples-title">Worked examples</h2>
-      <p>Explore eight illustrative research scenarios. Open any example to inspect its reasoning, read the takeaway, and adjust the answers to match your own project.</p>
-      <ul id="examples"></ul>
-    </div>
-  </section>
 
   <section class="about" aria-labelledby="about-title">
     <div class="inner">

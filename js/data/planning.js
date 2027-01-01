@@ -262,7 +262,7 @@ export const plans = {
  * Minutes for one person to label or check one item. The first match is used.
  * No match means that people do not normally label this kind of data by hand.
  */
-export const labelling = [
+export const labellingMinutes = [
   [{ goal: ['locate'], loctask: ['outline', undefined], data: ['image'] }, [10, 60]],
   [{ goal: ['locate'], loctask: ['outline', undefined], data: ['volume'] }, [60, 480]],
   [{ goal: ['locate'], data: ['image'] }, [1, 10]],
