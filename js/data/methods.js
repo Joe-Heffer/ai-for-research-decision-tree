@@ -293,7 +293,7 @@ export const methods = [
     family: 'classical',
     summary:
       'PCA, UMAP, k-means and HDBSCAN summarise many variables in a few and surface candidate groups worth investigating.',
-    how: 'Dimension reduction compresses high-dimensional tables onto a few axes that preserve major variation (linearly for PCA, locally for UMAP), while clustering partitions items into groups based on distance. Because these algorithms always output clusters when asked, apparent groups must be checked for stability and meaning.',
+    how: 'Dimension reduction compresses high-dimensional tables onto a few axes that preserve major variation (linearly for PCA, locally for UMAP), while clustering partitions items into groups based on distance. Because many clustering algorithms still output groups even on random noise, apparent clusters must be checked for stability and meaning.',
     goals: { explore: 20 },
     data: {
       table: 15,
@@ -478,7 +478,7 @@ export const methods = [
       'Choose a different approach when the key signal lives in fine technical details that a general-purpose model was trained to ignore.',
     steps: [
       'Extract embeddings once, save them to disk alongside the exact model version, and reuse them across experiments.',
-      'Fit a regularised linear or logistic regression (a simple model penalised to reduce overfitting) as your first layer.',
+      'Fit a regularised linear or logistic regression (a simple model penalised to reduce overfitting) on top of the embeddings as your first baseline.',
       'Compare two or three different embedding backbones before investing in heavier fine-tuning.',
     ],
     tools: [
@@ -519,6 +519,10 @@ export const methods = [
     never: [
       [{ size: ['none'] }, 'Requires labelled examples for supervised adaptation'],
       [{ texttask: ['search', 'multi'] }, 'Trained for one fixed task and cannot answer arbitrary new questions'],
+      [
+        { simtask: ['combine', 'params', 'equations'] },
+        'Adapts a predictive model rather than assimilating equations, calibrating parameters or returning formulas',
+      ],
     ],
     compute: 'gpu',
     skills: 'deep',
@@ -601,7 +605,7 @@ export const methods = [
     compute: 'laptop',
     skills: 'code',
     transparency: 'opaque',
-    uncertainty: 'addon',
+    uncertainty: 'native',
     avoid:
       'Look elsewhere if you need publishable coefficients, have a very large table or the model’s weight licence restricts your use.',
     steps: [
@@ -1228,6 +1232,11 @@ export const methods = [
     data: { image: 10, volume: 12, audio: 10, sequence: 10, series: 10, graph: 3, field: 3 },
     rules: [
       [{ unlabelled: ['yes'] }, 25, 'Turns your large unlabelled archive into a domain-specific foundation model'],
+      [
+        { size: ['none'] },
+        -4,
+        'Learns representations from your unlabelled pool, though you will still need a small labelled set afterwards',
+      ],
       [{ size: ['many'] }, -15, 'With abundant labels already in hand, ordinary supervised training is simpler'],
       [{ size: ['thousands'] }, -6, 'The advantage over supervised training narrows as labelled data grows'],
       [{ pretrained: ['similar'] }, -22, 'Public pretraining on similar data already saves you this costly step'],
