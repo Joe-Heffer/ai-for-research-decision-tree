@@ -13,7 +13,8 @@
  * goals, data    Points for each goal or data type. A type that is missing
  *                rules the method out.
  * dataNotes      Optional sentence shown in place of the standard one.
- * rules          [condition, points, reason]. Conditions are explained in questions.js.
+ * rules          [condition, points, reason, source?]. Conditions are explained in
+ *                questions.js, sources in evidence.js.
  * never          [condition, reason]. Rules the method out when it matches.
  * avoid          Standalone sentence explaining when to look elsewhere.
  * steps          Practical first steps, glossing specialist terms inline.
@@ -25,6 +26,8 @@
  * needsLabels    true when it cannot learn to classify, predict or locate without labelled examples.
  * hosted         true when the common way to run it sends data to an outside service.
  */
+
+import { evidence } from './evidence.js';
 
 export const families = [
   {
@@ -249,11 +252,17 @@ export const methods = [
         -5,
         'Exact fitting becomes slow above a few thousand points and requires approximations',
       ],
-      [{ size: ['many'] }, -25, 'Computational cost grows with the cube of the number of data points'],
+      [
+        { size: ['many'] },
+        -25,
+        'Computational cost grows with the cube of the number of data points',
+        evidence.gpScaling,
+      ],
       [
         { goal: ['regress'], data: ['field'] },
         14,
         'Known in geostatistics as kriging, this is the standard way to interpolate between spatial sites',
+        evidence.kriging,
       ],
       [
         { simtask: ['faster'] },
@@ -406,6 +415,7 @@ export const methods = [
         { goal: ['convert'], stakes: ['high'] },
         -6,
         'Transcription and recognition models can hallucinate plausible text, so humans must review outputs',
+        evidence.whisper,
       ],
     ],
     never: [[{ pretrained: ['none'] }, 'You indicated that no suitable pretrained model exists']],
@@ -455,6 +465,7 @@ export const methods = [
         { goal: ['classify', 'regress'], size: ['many'] },
         -8,
         'With this many labels, updating the full network usually improves accuracy',
+        evidence.transfer,
       ],
       [
         { goal: ['explore'], size: ['hundreds', 'thousands', 'many'] },
@@ -553,7 +564,7 @@ export const methods = [
     goals: { locate: 15 },
     data: { image: 15, volume: 5 },
     rules: [
-      [{ size: ['none'] }, 18, 'Works out of the box without any labelled masks of your own'],
+      [{ size: ['none'] }, 18, 'Works out of the box without any labelled masks of your own', evidence.sam],
       [{ size: ['tens'] }, 15, 'A handful of corrected examples is enough to adapt or tune it'],
       [
         { size: ['thousands', 'many'] },
@@ -633,7 +644,12 @@ export const methods = [
     goals: { forecast: 12 },
     data: { series: 12, table: 0 },
     rules: [
-      [{ size: ['tens'] }, 12, 'Borrows temporal patterns learned elsewhere when your own history is short'],
+      [
+        { size: ['tens'] },
+        12,
+        'Borrows temporal patterns learned elsewhere when your own history is short',
+        evidence.chronos,
+      ],
       [{ size: ['hundreds'] }, 8, 'Borrows cross-series patterns that complement a modest local history'],
       [{ size: ['thousands'] }, 4, 'Runs without training, making it a fast benchmark alongside statistical methods'],
     ],
@@ -830,6 +846,7 @@ export const methods = [
         { texttask: ['search', 'multi'] },
         -15,
         'Fine-tuning teaches style and format far more reliably than new factual knowledge',
+        evidence.newFacts,
       ],
     ],
     never: [[{ size: ['none'] }, 'Requires worked input–output examples for adaptation']],
@@ -989,7 +1006,12 @@ export const methods = [
       [{ size: ['tens'] }, -32, 'Far too few examples — will memorise images instead of generalising'],
       [{ size: ['hundreds'] }, -18, 'Likely to overfit heavily when trained from scratch at this size'],
       [{ size: ['many'] }, 15, 'Provides enough labelled examples to learn visual or signal filters from scratch'],
-      [{ pretrained: ['similar'] }, -12, 'Starting from pretrained weights nearly always beats random initialisation'],
+      [
+        { pretrained: ['similar'] },
+        -12,
+        'Starting from pretrained weights nearly always beats random initialisation',
+        evidence.transfer,
+      ],
       [{ pretrained: ['exact'] }, -16, 'Duplicates work that a published specialist model has already completed'],
       [{ pretrained: ['none'] }, 10, 'Sensible when your instrument or modality looks unlike any public dataset'],
     ],
@@ -1022,7 +1044,7 @@ export const methods = [
     rules: [
       [{ loctask: ['outline'] }, 12, 'Labels every pixel or voxel, enabling exact area, shape and volume measurements'],
       [{ loctask: ['count'] }, -12, 'Tracing full masks is unnecessary overhead if boxes or counts suffice'],
-      [{ size: ['tens'] }, 0, 'Can succeed because each image supplies thousands of pixel-level labels'],
+      [{ size: ['tens'] }, 0, 'Can succeed because each image supplies thousands of pixel-level labels', evidence.unet],
       [
         { size: ['hundreds', 'thousands', 'many'] },
         13,
@@ -1377,6 +1399,7 @@ export const methods = [
         { simtask: ['faster'] },
         -20,
         'Typically must be retrained for each new scenario and is slower than a classical solver',
+        evidence.pinnFem,
       ],
       [{ physics: ['full', 'partial'] }, 8, 'Known governing equations guide training where measurements are missing'],
       [{ size: ['tens', 'hundreds'] }, 7, 'Physical constraints compensate effectively for scarce sensor readings'],
@@ -1413,7 +1436,12 @@ export const methods = [
     goals: { simulate: 15, forecast: 10, regress: -16 },
     data: { field: 18, series: -6 },
     rules: [
-      [{ simtask: ['faster'] }, 15, 'Once trained, serves as a rapid surrogate across many new input fields'],
+      [
+        { simtask: ['faster'] },
+        15,
+        'Once trained, serves as a rapid surrogate across many new input fields',
+        evidence.fno,
+      ],
       [
         { simtask: ['combine', 'params'] },
         -10,

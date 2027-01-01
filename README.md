@@ -20,7 +20,7 @@ It often recommends non-neural methods: small tabular datasets, single time seri
 
 Eligible methods start at 50 points. Answers add or subtract points with plain-English reasons, or rule a method out when it cannot match your goal, data, or constraints. Methods are workable from 58 points and a strong fit from 78, with ties broken in favour of the simpler option.
 
-> **Note:** Scores reflect expert judgement based on cited literature and have not been empirically validated against project outcomes. Review recommendations with colleagues before using them for formal advice.
+> **Note:** All point values are expert judgement and have not been empirically validated against project outcomes. Each reason is shown with a source that supports it, or marked as judgement. Review recommendations with colleagues before using them for formal advice.
 
 ## Local development
 
@@ -53,6 +53,7 @@ Content is separated from the application logic:
 | --- | --- |
 | `js/data/questions.js` | Questions, help text, options, and branching logic (keep `key` and `code` unchanged to preserve shared links) |
 | `js/data/methods.js` | Method families, descriptions, scoring rules, software, and reading |
+| `js/data/evidence.js` | Sources for individual scoring rules |
 | `js/data/advice.js` | Baselines, pre-flight checks, and worked examples |
 | `js/diagrams.js` | Captioned diagrams (required for every method) |
 | `js/engine.js` | Scoring, ranking, shared links, and Markdown export |
