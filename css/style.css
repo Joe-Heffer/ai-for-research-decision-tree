@@ -544,6 +544,11 @@ h1 {
 .points b {
   font-variant-numeric: tabular-nums;
 }
+.points .source {
+  display: block;
+  color: var(--soft);
+}
+
 .points .up b {
   color: light-dark(#1b6b45, #84cfa2);
 }
@@ -835,16 +840,16 @@ blockquote {
   border-inline-start: 3px solid var(--rose);
   max-width: 68ch;
 }
-.source {
+.provenance {
   display: grid;
   gap: 14px;
   margin: 0;
 }
-.source dt {
+.provenance dt {
   font-size: 14.5px;
   color: var(--soft);
 }
-.source dd {
+.provenance dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -1448,7 +1453,7 @@ details.fold {
   .compare,
   .diagram,
   .results :is(tr, li, blockquote),
-  .source > div {
+  .provenance > div {
     break-inside: avoid;
   }
   .links a::after,
