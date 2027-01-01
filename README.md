@@ -1,20 +1,20 @@
 # ai-for-research-decision-tree
 
-An interactive tool to help decide the most appropriate neural network method for scientific research.
+An interactive guide to choosing an appropriate AI, neural network or statistical method for scientific research.
 
-You answer up to ten questions about your goal, data, constraints and team. The tool compares 32 methods, from linear regression to neural operators, and shows:
+Answer up to ten questions about your goal, data and constraints. The tool compares 32 methods — from linear regression to neural operators — and shows:
 
-* the best fit, with every reason for and against it
-* the alternatives, and why they rank lower
-* which change in your circumstances would change the answer
-* a simple baseline to beat, and a checklist of things to sort out before you start
-* a summary in Markdown to paste into a proposal, methods section or data management plan
+* the strongest fit, how it works in plain English, and every reason for and against it
+* close alternatives, what each is, and the main trade-off that ranked it lower
+* which single change in your circumstances would put a different method on top
+* a simple baseline to beat and a tailored checklist before you start
+* a Markdown summary ready for a grant proposal, methods section or data management plan
 
-It often recommends a method that is not a neural network, because small tables, single time series and causal questions are usually better served by something simpler.
+It frequently recommends a method that is not a neural network, because small tables, single time series and causal questions are usually better served by simpler statistical approaches.
 
 ## Run it
 
-The app is a static website with no dependencies and no build step. It needs a web server, because browsers block JavaScript modules opened straight from disk.
+The app is a static website with no dependencies and no build step. It needs a local web server, because browsers block JavaScript modules opened directly from disk.
 
 ```sh
 python3 -m http.server 8000
@@ -24,33 +24,33 @@ Then open <http://localhost:8000>.
 
 ### GitHub Pages
 
-The workflow in `.github/workflows/pages.yml` runs the tests and then publishes the site each time `main` changes. It publishes `index.html`, `css`, `js` and `assets`, so add any new top-level site folder to the workflow.
+The workflow in `.github/workflows/pages.yml` runs the tests and publishes the site whenever `main` changes. It publishes `index.html`, `css`, `js` and `assets`, so add any new top-level site folder to the workflow.
 
 Before the first deployment, go to **Settings → Pages** and set **Source** to **GitHub Actions**. A private repository needs a paid GitHub plan to use Pages, and the published site is usually public even when the repository is private.
 
 ## How it decides
 
-Each method starts at 50 points. Answers add or remove points, and each change carries a written reason. A method is ruled out when it cannot produce the output, take the data or work without something you lack. A method is workable from 58 points and a strong fit from 78. Ties go to the method that needs less computing and skill.
+Every eligible method begins at 50 points. Answers add or subtract points, and each adjustment carries a plain-English reason. A method is ruled out when it cannot produce the output, accept the data or work without something you lack. A method is workable from 58 points and a strong fit from 78. Ties go to the simpler option (requiring less computing and skill).
 
-**The points are expert judgement.** They draw on the papers cited under each method, and nobody has validated them against project outcomes. Please have people from several disciplines review them before you rely on the tool for advice.
+**The points reflect expert judgement.** They draw on the papers cited under each method, and nobody has validated them empirically against project outcomes. Review them with colleagues across disciplines before relying on the tool for formal advice.
 
 ## Change the advice
 
-You can edit the advice without touching the rest of the code.
+You can edit the guidance without touching the rest of the code.
 
 | File | Contents |
 | --- | --- |
-| `js/data/questions.js` | Questions, answers, and when each one is asked |
-| `js/data/methods.js` | Methods, their points and reasons, software and reading |
-| `js/data/advice.js` | Baselines, checklist and worked examples |
+| `js/data/questions.js` | Questions, pedagogical help text, options, and when each one is asked |
+| `js/data/methods.js` | Method families (`description`), methods (`summary`, `how`, `avoid`, `steps`), rules, software and reading |
+| `js/data/advice.js` | Baselines, pre-flight checks, and worked examples (`takeaway`) |
 | `js/engine.js` | Scoring, ranking, shared links and the Markdown summary |
 | `js/tree.js` | The drawing of the tree |
-| `js/app.js` | The page |
+| `js/app.js` | The page and interactive guides |
 
 A rule is a condition, a number of points and a reason:
 
 ```js
-[{ goal: ['forecast'], size: ['many'] }, 10, 'One model trained across many related series won the M5 forecasting competition'],
+[{ goal: ['forecast'], size: ['many'] }, 10, 'A single global tree model trained across many related series won the M5 forecasting competition'],
 ```
 
 Keep the `key` and `code` values in `questions.js` unchanged, because shared links depend on them.

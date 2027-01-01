@@ -87,31 +87,31 @@ function traitReasons(method, answers) {
   const computeGap = COMPUTE.indexOf(method.compute) - COMPUTE.indexOf(answers.compute);
   if (answers.compute && computeGap > 0) {
     add(computeGap === 1 ? -12 : -22, method.compute === 'cluster'
-      ? 'Training usually needs several GPUs'
-      : 'Usually needs a GPU');
+      ? 'Training typically requires multiple GPUs'
+      : 'Usually requires a dedicated GPU');
   }
 
   const skillsGap = SKILLS.indexOf(method.skills) - SKILLS.indexOf(answers.skills);
   if (answers.skills && skillsGap > 0) {
     add(skillsGap === 1 ? -10 : -20, method.skills === 'deep'
-      ? 'Goes more smoothly with someone who has trained neural networks'
-      : 'Needs someone who can write some Python or R');
+      ? 'Typically requires experience training and debugging neural networks'
+      : 'Needs someone comfortable writing Python or R');
   }
 
   const explanation = {
-    full: { open: [10, 'You can read and publish the whole model'], partial: [-10, 'Only partly readable'], opaque: [-25, 'Cannot be read directly, so it cannot explain each result in full'] },
-    drivers: { open: [6, 'Shows directly which inputs matter'], partial: [3, 'Can rank which inputs matter'], opaque: [-8, 'Finding the main drivers takes extra, approximate methods'] },
+    full: { open: [10, 'Inherently readable — you can inspect and publish the whole model'], partial: [-10, 'Only partly readable without post-hoc approximations'], opaque: [-25, 'Opaque by design, so it cannot explain each prediction directly'] },
+    drivers: { open: [6, 'Shows directly which inputs drive each prediction'], partial: [3, 'Can rank which inputs mattered most'], opaque: [-8, 'Identifying main drivers relies on approximate post-hoc methods'] },
   }[answers.explanation]?.[method.transparency];
   if (explanation) add(...explanation);
 
   const uncertainty = {
-    high: { native: [8, 'Reports its own uncertainty, which matters when errors do harm'], poor: [-10, 'Gives no dependable measure of its own uncertainty'] },
-    medium: { native: [3, 'Reports its own uncertainty'], poor: [-4, 'Gives no dependable measure of its own uncertainty'] },
+    high: { native: [8, 'Reports built-in uncertainty estimates, which matter when mistakes carry real harm'], poor: [-10, 'Does not provide well-calibrated uncertainty estimates by default'] },
+    medium: { native: [3, 'Provides built-in uncertainty estimates'], poor: [-4, 'Does not provide well-calibrated uncertainty estimates by default'] },
   }[answers.stakes]?.[method.uncertainty];
   if (uncertainty) add(...uncertainty);
 
-  if (method.hosted && answers.privacy === 'institution') add(-4, 'Needs an open-weight model on approved machines, or a service your institution has a contract for');
-  if (method.hosted && answers.privacy === 'restricted') add(-12, 'Needs an open-weight model installed inside the secure environment');
+  if (method.hosted && answers.privacy === 'institution') add(-4, 'Usually hosted externally — requires either an approved contract or an open-weight model run in-house');
+  if (method.hosted && answers.privacy === 'restricted') add(-12, 'Must run as an open-weight model installed inside your secure environment');
 
   return reasons;
 }
@@ -120,8 +120,8 @@ function goalReason(method, answers) {
   const points = method.goals[answers.goal];
   const what = getOption('goal', answers.goal).short;
   if (points >= 8) return { points, text: `Designed for ${what}` };
-  if (points > 0) return { points, text: `Can be used for ${what}` };
-  return { points, text: `An unusual choice for ${what}` };
+  if (points > 0) return { points, text: `Can be adapted for ${what}` };
+  return { points, text: `Rarely the best choice for ${what}` };
 }
 
 function dataReason(method, answers) {
@@ -131,15 +131,15 @@ function dataReason(method, answers) {
   if (note) return { points, text: note };
   if (points >= 8) return { points, text: `Well suited to ${what}` };
   if (points >= 0) return { points, text: `Can work with ${what}` };
-  return { points, text: `Awkward with ${what}` };
+  return { points, text: `Poorly suited to ${what}` };
 }
 
 /** Score one method. Returns the total and every reason behind it. */
 export function score(method, answers) {
   const ruledOut = (why) => ({ method, points: 0, band: 'out', ruledOut: why, reasons: [] });
 
-  if (answers.goal && !(answers.goal in method.goals)) return ruledOut(`Not a method for ${getOption('goal', answers.goal).short}`);
-  if (answers.data && !(answers.data in method.data)) return ruledOut(`Does not take ${getOption('data', answers.data).short}`);
+  if (answers.goal && !(answers.goal in method.goals)) return ruledOut(`Not designed for ${getOption('goal', answers.goal).short}`);
+  if (answers.data && !(answers.data in method.data)) return ruledOut(`Does not work with ${getOption('data', answers.data).short}`);
   for (const [condition, why] of method.never ?? []) {
     if (matches(condition, answers)) return ruledOut(why);
   }
@@ -244,17 +244,19 @@ export function decode(hash) {
 /* ---------- Written summary ---------- */
 
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
+const sentence = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
 
 /** A Markdown record of the answers and the reasoning, for a proposal, methods section or data plan. */
 export function toMarkdown(rawAnswers, date) {
   const { answers, path, next } = walk(rawAnswers);
   const { best, alternatives } = recommend(answers);
+  const flips = whatWouldChange(answers);
   const band = (r) => BANDS.find((b) => b.id === r.band).label.toLowerCase();
   const link = ([label, url]) => (url ? `[${label}](${url})` : label);
   const lines = [
     '# Choice of AI method',
     '',
-    `Recorded on ${date}.${next ? ' Some questions were not answered, so this is provisional.' : ''}`,
+    `Recorded on ${date}.${next ? ' Some questions were left unanswered, so this summary is provisional.' : ''}`,
     '',
     '## Our situation',
     '',
@@ -264,9 +266,13 @@ export function toMarkdown(rawAnswers, date) {
     '',
     `${best.method.summary} (${band(best)})`,
     '',
-    ...best.reasons.filter((r) => r.points).map((r) => `* ${signed(r.points)}: ${r.text}`),
+    best.method.how,
     '',
-    `Avoid it if: ${best.method.avoid}`,
+    ...best.reasons.filter((r) => r.points).map((r) => `* ${signed(r.points)}: ${sentence(r.text)}`),
+    '',
+    '### When to look elsewhere',
+    '',
+    best.method.avoid,
     '',
     '### First steps',
     '',
@@ -278,9 +284,17 @@ export function toMarkdown(rawAnswers, date) {
     '',
     ...alternatives.map((r) => `* **${r.method.name}** (${band(r)}). ${r.method.summary}`),
     '',
+    ...(flips.length ? [
+      '## What would change this choice',
+      '',
+      ...flips.map((f) => `* **${f.question.name}:** ${f.option.label} → ${f.method.name}`),
+      '',
+    ] : []),
     '## Baseline to beat',
     '',
     baseline(answers) ?? 'The simplest method your field already accepts.',
+    '',
+    'A complex model only earns its extra cost and complexity when it beats a simple baseline on the same held-out test.',
     '',
     '## Before we start',
     '',
@@ -290,7 +304,7 @@ export function toMarkdown(rawAnswers, date) {
     '',
     ...best.method.reading.map((r) => `* ${link(r)}`),
     '',
-    'The points are expert judgement, with no measurement behind them. Treat this as a starting point for discussion.',
+    'The scoring weights reflect expert judgement informed by the cited literature rather than empirical calibration. Treat this record as a structured starting point for review.',
     '',
   ];
   return lines.join('\n');

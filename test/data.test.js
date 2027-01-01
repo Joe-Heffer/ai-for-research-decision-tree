@@ -25,6 +25,7 @@ test('questions are well formed', () => {
   unique(questions.map((q) => q.key), 'question keys');
   for (const q of questions) {
     assert.match(q.key, /^[a-z]$/);
+    assert.ok(typeof q.help === 'string' ? q.help : q.help?.default, `${q.id} help`);
     unique(q.options.map((o) => o.code), `codes in ${q.id}`);
     checkCondition(q.when, q.id);
     for (const o of q.options) {
@@ -37,6 +38,7 @@ test('questions are well formed', () => {
 
 test('methods are well formed', () => {
   unique(methods.map((m) => m.id), 'method ids');
+  for (const f of families) assert.ok(f.description, `${f.id} family description`);
   const goals = ids.get('goal');
   const data = ids.get('data');
   for (const m of methods) {
@@ -55,7 +57,7 @@ test('methods are well formed', () => {
       checkCondition(c, m.id);
       assert.ok(why);
     }
-    assert.ok(m.summary && m.avoid && m.steps.length && m.tools.length && m.reading.length, `${m.id} text`);
+    assert.ok(m.summary && m.how && m.avoid && m.steps.length && m.tools.length && m.reading.length, `${m.id} text`);
     for (const [label, url] of [...m.tools, ...m.reading]) {
       assert.ok(label);
       assert.ok(url === null || url.startsWith('https://'), `${m.id} ${label}`);
@@ -65,7 +67,10 @@ test('methods are well formed', () => {
 
 test('advice is well formed', () => {
   for (const [c] of [...baselines, ...checks]) checkCondition(c, 'advice');
-  for (const e of examples) assert.ok(methods.some((m) => m.id === e.expect));
+  for (const e of examples) {
+    assert.ok(methods.some((m) => m.id === e.expect));
+    assert.ok(e.takeaway, `${e.title} takeaway`);
+  }
 });
 
 /** Visit every goal, follow-up and data type, with the other questions open. */
@@ -130,6 +135,7 @@ test('text shown to people uses typographic quotation marks', () => {
     else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) look(v, `${where}.${k}`);
   };
   look(questions, 'questions');
+  look(families, 'families');
   look(methods, 'methods');
   look([baselines, checks, examples], 'advice');
 });
