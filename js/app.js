@@ -1,0 +1,306 @@
+import {
+  BANDS, baseline, checklist, decode, encode, getMethod, getOption, getQuestion, optionsFor,
+  rank, recommend, remaining, toMarkdown, toolsFor, walk, whatWouldChange, wording,
+} from './engine.js';
+import { families, methods } from './data/methods.js';
+import { examples } from './data/advice.js';
+import { drawTree } from './tree.js';
+
+const STORE = 'ai-method-finder';
+const $ = (id) => document.getElementById(id);
+const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/** Keeps hyphenated words such as “Fine-tuned” on one line in headings. */
+const heading = (text) => escape(text).replace(/\S+-\S+/g, '<span class="whole">$&</span>');
+const list = (items, render) => items.map(render).join('');
+
+let answers = {};
+let editing = null; // id of an answered question that is open again
+let showOut = false;
+
+/* ---------- Saving and restoring ---------- */
+
+function remember() {
+  const code = encode(answers);
+  try { localStorage.setItem(STORE, code); } catch { /* private browsing */ }
+  /* Setting the hash, and not replacing it, lets the browser’s back button undo an answer. */
+  if (location.hash.slice(1) !== code) location.hash = code;
+}
+
+function restore() {
+  if (location.hash.startsWith('#a-')) return decode(location.hash);
+  try { return decode(localStorage.getItem(STORE) ?? ''); } catch { return {}; }
+}
+
+/* ---------- Changing answers ---------- */
+
+function update(next, { focus = true } = {}) {
+  answers = walk(next).answers;
+  editing = null;
+  remember();
+  render();
+  if (focus) $('question')?.focus();
+}
+
+const choose = (id, value) => update({ ...answers, [id]: value });
+
+function open(id) {
+  editing = id;
+  renderCard();
+  renderTree();
+  $('question')?.focus();
+}
+
+function goBack() {
+  const { path } = walk(answers);
+  const at = editing ? path.findIndex((q) => q.id === editing) : path.length;
+  if (at > 0) open(path[at - 1].id);
+}
+
+/* ---------- Question card ---------- */
+
+function chosenList(path, current) {
+  if (!path.length) return '';
+  return `<div class="chosen"><h3>Your answers. Choose one to change it.</h3><ul>${list(path, (q) => `
+    <li><button type="button" data-open="${q.id}"${q.id === current ? ' aria-current="true"' : ''}>${q.name}: <b>${answers[q.id] === null ? 'Not sure' : escape(getOption(q.id, answers[q.id]).label)}</b></button></li>`)}</ul></div>`;
+}
+
+function renderCard() {
+  const { path, next } = walk(answers);
+  const question = editing ? getQuestion(editing) : next;
+  const total = path.length + remaining(answers);
+  const reset = path.length ? '<button type="button" class="plain" data-reset>Start again</button>' : '';
+
+  if (!question) {
+    const { best } = recommend(answers);
+    $('card').innerHTML = `<div class="done">
+      <header><span>All ${total} questions answered</span>${reset}</header>
+      <div class="bar"><i style="width:100%"></i></div>
+      <h2 id="question" tabindex="-1">Your best fit: ${heading(best.method.name)}</h2>
+      <p>${escape(best.method.summary)}</p>
+      <button type="button" class="main" data-results>Read the recommendation</button>
+      ${chosenList(path)}</div>`;
+    return;
+  }
+
+  const position = editing ? path.indexOf(question) : path.length;
+  const help = wording(question.help, answers);
+  /* Options depend on earlier answers only. */
+  const before = Object.fromEntries(path.slice(0, position).map((q) => [q.id, answers[q.id]]));
+  $('card').innerHTML = `
+    <header><span>Question ${position + 1} of ${question.id === 'goal' && !path.length ? 'up to 10' : total}</span>
+      ${position > 0 ? '<button type="button" class="plain" data-back>Back</button>' : ''}${reset}</header>
+    <div class="bar"><i style="width:${(position / total) * 100}%"></i></div>
+    <h2 id="question" tabindex="-1">${escape(wording(question.text, answers))}</h2>
+    ${help ? `<p>${escape(help)}</p>` : ''}
+    <ul class="options">${list(optionsFor(question, before), (o) => `
+      <li><button type="button" data-question="${question.id}" data-option="${o.id}"${editing ? ` aria-pressed="${answers[question.id] === o.id}"` : ''}><b>${escape(o.label)}</b>${o.hint ? `<small>${escape(o.hint)}</small>` : ''}</button></li>`)}</ul>
+    ${question.id === 'goal' ? '' : `<button type="button" class="plain" data-question="${question.id}" data-option="">Not sure, skip this</button>`}
+    ${chosenList(path, editing)}`;
+}
+
+/* ---------- Results ---------- */
+
+const signed = (n) => (n > 0 ? `+${n}` : `−${Math.abs(n)}`);
+const anchor = ([label, url]) => (url ? `<a href="${escape(url)}" target="_blank" rel="noopener">${escape(label)}</a>` : escape(label));
+const bandLabel = (result) => (result.ruledOut ? 'Ruled out' : BANDS.find((b) => b.id === result.band).label);
+
+function pointsList(reasons, kind) {
+  const chosen = reasons.filter((r) => (kind === 'up' ? r.points > 0 : r.points < 0)).sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
+  if (!chosen.length) return `<p>${kind === 'up' ? 'Nothing so far.' : 'Nothing you have told us so far.'}</p>`;
+  return `<ul class="points">${list(chosen, (r) => `<li class="${kind}"><b>${signed(r.points)}</b><span>${escape(r.text)}</span></li>`)}</ul>`;
+}
+
+/** The body shared by the main recommendation and the details window. */
+function methodBody(result, extra = '') {
+  const { method, reasons, ruledOut } = result;
+  const scored = ruledOut || !reasons.length ? '' : `
+    <div><h3>In its favour</h3>${pointsList(reasons, 'up')}</div>
+    <div><h3>Against it</h3>${pointsList(reasons, 'down')}<h3>Avoid it if</h3><p>${escape(method.avoid)}</p></div>`;
+  return `<div class="columns">${scored}
+    <div><h3>First steps</h3><ol class="steps">${list(method.steps, (s) => `<li>${escape(s)}</li>`)}</ol>
+      ${scored ? '' : `<h3>Avoid it if</h3><p>${escape(method.avoid)}</p>`}${extra}</div>
+    <div><h3>Software</h3><ul class="links">${list(toolsFor(method, answers), (t) => `<li>${anchor(t)}</li>`)}</ul>
+      <h3>Reading</h3><ul class="links">${list(method.reading, (r) => `<li>${anchor(r)}</li>`)}</ul></div>
+  </div>`;
+}
+
+function verdictNotes({ best, alternatives, close }, left) {
+  const notes = [];
+  if (left) notes.push(`Provisional: ${left === 1 ? 'one question is' : `${left} questions are`} still open.`);
+  if (best.band === 'weak') notes.push('Nothing fits comfortably yet. Look at what counts against this method. The usual remedies are more labelled data, a simpler question or more computing.');
+  else if (best.method.family === 'classical') notes.push('You probably do not need a neural network for this. A simpler method suits what you described.');
+  if (close && alternatives[0]) notes.push(`${alternatives[0].method.name} scored almost the same. Try both, and compare them on the same test.`);
+  return notes.length ? `<ul class="notes">${list(notes, (n) => `<li>${escape(n)}</li>`)}</ul>` : '';
+}
+
+/** The main reason a rival ranks below the winner. */
+function drawback(result) {
+  const worst = [...result.reasons].sort((a, b) => a.points - b.points)[0];
+  return worst?.points < 0 ? worst.text : result.method.summary;
+}
+
+function renderResults() {
+  const host = $('results');
+  const { path } = walk(answers);
+  host.hidden = !path.length;
+  if (!path.length) { host.innerHTML = ''; return; }
+
+  const result = recommend(answers);
+  const { best, alternatives } = result;
+  const flips = whatWouldChange(answers);
+  const base = baseline(answers);
+  const date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+  host.innerHTML = `
+    <div class="verdict"><div class="inner">
+      <p class="kind">${bandLabel(best)}, ${best.points} points</p>
+      <h2>${heading(best.method.name)}</h2>
+      <p class="summary">${escape(best.method.summary)}</p>
+      ${verdictNotes(result, remaining(answers))}
+      ${methodBody(best, base ? `<h3>Baseline to beat</h3><p>${escape(base)}</p>` : '')}
+    </div></div>
+
+    <div class="others"><div class="inner split">
+      <div><h2>Also consider</h2>
+        <ul class="rivals">${list(alternatives, (r) => `<li>
+          <button type="button" data-method="${r.method.id}">${escape(r.method.name)}</button> <small>${bandLabel(r)}, ${r.points} points</small>
+          <div class="meter"><i style="width:${Math.max(3, Math.min(100, (r.points / Math.max(best.points, 1)) * 100))}%"></i></div>
+          <p>${escape(drawback(r))}.</p></li>`)}</ul></div>
+      <div><h2>What would change the answer</h2>
+        ${flips.length ? `<ul class="flips">${list(flips, (f) => `<li>
+          <small>${f.question.name}: ${escape(f.option.label)}</small>
+          <button type="button" data-method="${f.method.id}">${escape(f.method.name)}</button></li>`)}</ul>`
+    : '<p>No single change to your circumstances puts a different method on top. Your goal and data decide this one.</p>'}</div>
+    </div></div>
+
+    <div class="before"><div class="inner">
+      <h2>Before you start</h2>
+      <ul class="todo">${list(checklist(answers), (c) => `<li>${escape(c.text)}${c.link ? anchor(c.link) : ''}</li>`)}</ul>
+      <div class="keep">
+        <button type="button" class="main" data-copy="summary">Copy summary as Markdown</button>
+        ${window.top === window.self ? '<button type="button" class="plain" data-copy="link">Copy link to these answers</button>' : ''}
+        <span id="copied" role="status"></span>
+      </div>
+      <details id="preview"><summary>Preview the summary</summary><pre id="markdown" tabindex="0"></pre></details>
+    </div></div>`;
+  /* A clause such as “Overfits easily” needs its full stop. A summary already has one. */
+  host.querySelectorAll('.rivals p').forEach((p) => { p.textContent = p.textContent.replace(/\.\.$/, '.'); });
+  $('markdown').textContent = toMarkdown(answers, date);
+}
+
+async function copy(kind) {
+  const text = kind === 'link' ? location.href : $('markdown').textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    $('copied').textContent = 'Copied';
+  } catch {
+    $('preview').open = true;
+    if (kind === 'summary') getSelection().selectAllChildren($('markdown'));
+    $('copied').textContent = kind === 'link' ? 'Copying is blocked here. Use the address bar.' : 'Copying is blocked here. The text is selected below.';
+  }
+}
+
+/* ---------- Tree, status and details ---------- */
+
+function renderTree() {
+  const started = Boolean(answers.goal);
+  const results = rank(answers).map((r) => ({ ...r, index: methods.indexOf(r.method) }));
+  const out = results.filter((r) => r.ruledOut).length;
+  const wide = $('tree').clientWidth >= 600;
+  $('caption').textContent = started
+    ? `Flowers are strong fits, buds are workable, leaves are poor fits. ${out} bare twigs are ruled out${wide || showOut ? '' : ' and hidden'}.`
+    : `${methods.length} methods in ${families.length} families. Choose any name to read about it.`;
+  const toggle = $('toggle-out');
+  toggle.hidden = wide || !out;
+  toggle.textContent = showOut ? 'Hide them' : 'Show them';
+  /* Last, because the tree fills the space that the caption leaves. */
+  drawTree($('tree'), { results, started, showOut }, showMethod);
+}
+
+function renderStatus() {
+  const { next } = walk(answers);
+  $('status').innerHTML = answers.goal && next
+    ? `Leading so far: <button type="button" class="plain" data-results>${escape(rank(answers)[0].method.name)}</button>`
+    : '';
+}
+
+function showMethod(id) {
+  const result = rank(answers).find((r) => r.method.id === id) ?? { method: getMethod(id), reasons: [] };
+  const { method, ruledOut } = result;
+  const kind = !answers.goal ? families.find((f) => f.id === method.family).name
+    : ruledOut ? 'Ruled out' : `${bandLabel(result)}, ${result.points} points`;
+  $('detail').innerHTML = `
+    <button type="button" class="plain close" data-close>Close</button>
+    <p class="kind">${kind}</p>
+    <h2 id="detail-title">${heading(method.name)}</h2>
+    <p class="summary">${escape(method.summary)}</p>
+    ${ruledOut ? `<ul class="notes"><li>${escape(ruledOut)}.</li></ul>` : ''}
+    ${methodBody(result)}`;
+  $('detail').showModal();
+  $('detail').scrollTop = 0;
+}
+
+function showResults() {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('results').focus({ preventScroll: true });
+  $('results').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
+}
+
+function render() {
+  renderCard();
+  renderStatus();
+  renderTree();
+  renderResults();
+}
+
+/* ---------- Events ---------- */
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) {
+    if (event.target === $('detail')) $('detail').close(); // the backdrop
+    return;
+  }
+  const { question, option, open: reopen, method, copy: kind, example } = button.dataset;
+  if (question) choose(question, option || null);
+  else if (reopen) open(reopen);
+  else if (kind) copy(kind);
+  else if (example) {
+    update(examples[example].answers, { focus: false });
+    showResults();
+  } else if (method && !button.closest('#tree')) showMethod(method);
+  else if ('back' in button.dataset) goBack();
+  else if ('reset' in button.dataset) update({});
+  else if ('results' in button.dataset) showResults();
+  else if ('close' in button.dataset) $('detail').close();
+});
+
+$('skip-tree').addEventListener('click', () => {
+  const target = $('results').hidden ? $('examples').querySelector('button') : $('results');
+  target.focus();
+});
+$('toggle-out').addEventListener('click', () => { showOut = !showOut; renderTree(); });
+
+addEventListener('hashchange', () => {
+  const { hash } = location;
+  if (hash && !hash.startsWith('#a-')) return;
+  if (hash.slice(1) === encode(answers)) return;
+  answers = decode(hash);
+  editing = null;
+  render();
+});
+
+$('examples').innerHTML = list(examples, (e, i) => `<li><button type="button" data-example="${i}"><b>${escape(e.title)}</b><span>${escape(rank(e.answers)[0].method.name)}</span></button></li>`);
+
+answers = restore();
+render();
+
+/* The card changes height when the window narrows and when the fonts arrive. */
+let lastSize = '';
+const watcher = new ResizeObserver(() => {
+  const size = `${$('tree').clientWidth} ${$('card').offsetHeight} ${innerHeight}`;
+  if (size !== lastSize) { lastSize = size; renderTree(); }
+});
+watcher.observe($('tree'));
+watcher.observe($('card'));
+watcher.observe(document.documentElement);
