@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { questions } from '../js/data/questions.js';
+import { families, methods } from '../js/data/methods.js';
+import { baselines, checks, examples } from '../js/data/advice.js';
+import { baseline, optionsFor, rank, walk } from '../js/engine.js';
+
+const ids = new Map(questions.map((q) => [q.id, new Set(q.options.map((o) => o.id))]));
+
+function checkCondition(condition, where) {
+  for (const c of [condition ?? []].flat()) {
+    for (const [question, allowed] of Object.entries(c)) {
+      assert.ok(ids.has(question), `${where}: unknown question ${question}`);
+      for (const option of allowed) {
+        assert.ok(option === undefined || ids.get(question).has(option), `${where}: unknown option ${question}=${option}`);
+      }
+    }
+  }
+}
+
+const unique = (items, what) => assert.equal(new Set(items).size, items.length, `${what} must be unique`);
+
+test('questions are well formed', () => {
+  unique(questions.map((q) => q.id), 'question ids');
+  unique(questions.map((q) => q.key), 'question keys');
+  for (const q of questions) {
+    assert.match(q.key, /^[a-z]$/);
+    unique(q.options.map((o) => o.code), `codes in ${q.id}`);
+    checkCondition(q.when, q.id);
+    for (const o of q.options) {
+      assert.match(o.code, /^[a-y0-9]$/, `${q.id}.${o.id} code`);
+      assert.ok(o.label && o.short, `${q.id}.${o.id}`);
+      checkCondition(o.when, `${q.id}.${o.id}`);
+    }
+  }
+});
+
+test('methods are well formed', () => {
+  unique(methods.map((m) => m.id), 'method ids');
+  const goals = ids.get('goal');
+  const data = ids.get('data');
+  for (const m of methods) {
+    assert.ok(families.some((f) => f.id === m.family), `${m.id} family`);
+    assert.ok(['laptop', 'gpu', 'cluster'].includes(m.compute), `${m.id} compute`);
+    assert.ok(['none', 'code', 'deep'].includes(m.skills), `${m.id} skills`);
+    assert.ok(['open', 'partial', 'opaque'].includes(m.transparency), `${m.id} transparency`);
+    assert.ok(['native', 'addon', 'poor'].includes(m.uncertainty), `${m.id} uncertainty`);
+    for (const g of Object.keys(m.goals)) assert.ok(goals.has(g), `${m.id} goal ${g}`);
+    for (const d of Object.keys({ ...m.data, ...m.dataNotes })) assert.ok(data.has(d) && d in m.data, `${m.id} data ${d}`);
+    for (const [c, points, why] of m.rules) {
+      checkCondition(c, m.id);
+      assert.ok(Number.isInteger(points) && why, `${m.id} rule`);
+    }
+    for (const [c, why] of m.never ?? []) {
+      checkCondition(c, m.id);
+      assert.ok(why);
+    }
+    assert.ok(m.summary && m.avoid && m.steps.length && m.tools.length && m.reading.length, `${m.id} text`);
+    for (const [label, url] of [...m.tools, ...m.reading]) {
+      assert.ok(label);
+      assert.ok(url === null || url.startsWith('https://'), `${m.id} ${label}`);
+    }
+  }
+});
+
+test('advice is well formed', () => {
+  for (const [c] of [...baselines, ...checks]) checkCondition(c, 'advice');
+  for (const e of examples) assert.ok(methods.some((m) => m.id === e.expect));
+});
+
+/** Visit every goal, follow-up and data type, with the other questions open. */
+function* starts() {
+  const early = ['goal', 'loctask', 'texttask', 'claim', 'simtask', 'acttask', 'data'];
+  function* visit(answers) {
+    const { next } = walk(answers);
+    if (!next || !early.includes(next.id)) { yield answers; return; }
+    for (const o of optionsFor(next, answers)) yield* visit({ ...answers, [next.id]: o.id });
+  }
+  yield* visit({});
+}
+
+test('every goal and data type leaves a method, a baseline and no more than ten questions', () => {
+  let count = 0;
+  for (const answers of starts()) {
+    const where = JSON.stringify(answers);
+    assert.ok(!rank(answers)[0].ruledOut, `nothing left for ${where}`);
+    assert.ok(baseline(answers), `no baseline for ${where}`);
+    for (const size of ids.get('size')) {
+      assert.ok(!rank({ ...answers, size })[0].ruledOut, `nothing left for ${where} ${size}`);
+      for (const pretrained of ids.get('pretrained')) {
+        let now = { ...answers, size, pretrained };
+        assert.ok(!rank(now)[0].ruledOut, `nothing left for ${where} ${size} ${pretrained}`);
+        let steps = walk(now);
+        while (steps.next) {
+          now = { ...steps.answers, [steps.next.id]: optionsFor(steps.next, steps.answers)[0].id };
+          steps = walk(now);
+        }
+        assert.ok(steps.path.length <= 10, `${steps.path.length} questions for ${where}`);
+      }
+    }
+    count += 1;
+  }
+  assert.ok(count > 50);
+});
+
+test('every method comes first for somebody', () => {
+  const winners = new Set();
+  const circumstances = [
+    { explanation: 'full', stakes: 'high', privacy: 'open', compute: 'laptop', skills: 'code' },
+    { explanation: 'accuracy', stakes: 'low', privacy: 'restricted', compute: 'cluster', skills: 'deep' },
+    { explanation: 'accuracy', stakes: 'low', privacy: 'open', compute: 'cluster', skills: 'deep' },
+  ];
+  for (const answers of starts()) {
+    for (const size of ids.get('size')) {
+      for (const pretrained of ids.get('pretrained')) {
+        for (const rest of circumstances) {
+          winners.add(rank({ ...answers, size, pretrained, unlabelled: 'yes', physics: 'full', ...rest })[0].method.id);
+        }
+      }
+    }
+  }
+  const never = methods.map((m) => m.id).filter((id) => !winners.has(id));
+  /* A plain feed-forward network is rarely the best first choice, and the tool should say so. */
+  assert.deepEqual(never, ['mlp'].filter((id) => never.includes(id)), 'methods that never win');
+});
+
+test('text shown to people uses typographic quotation marks', () => {
+  const look = (value, where) => {
+    if (typeof value === 'string') assert.doesNotMatch(value, /['"]/, `${where}: ${value}`);
+    else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) look(v, `${where}.${k}`);
+  };
+  look(questions, 'questions');
+  look(methods, 'methods');
+  look([baselines, checks, examples], 'advice');
+});

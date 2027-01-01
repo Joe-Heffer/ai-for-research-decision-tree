@@ -1,0 +1,139 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  BANDS, baseline, checklist, decode, encode, rank, recommend, remaining, toMarkdown, walk, whatWouldChange,
+} from '../js/engine.js';
+import { readFile } from 'node:fs/promises';
+import { examples } from '../js/data/advice.js';
+
+const top = (answers) => rank(answers)[0].method.id;
+const find = (answers, id) => rank(answers).find((r) => r.method.id === id);
+
+const easy = { stakes: 'low', privacy: 'open', explanation: 'accuracy', compute: 'gpu', skills: 'deep' };
+
+/** What a knowledgeable colleague would suggest. Changing points must keep these true. */
+const expected = [
+  ['medium table', { goal: 'classify', data: 'table', size: 'thousands', ...easy }, 'gbm'],
+  ['very large table', { goal: 'regress', data: 'table', size: 'many', ...easy }, 'gbm'],
+  ['small table, accuracy only', { goal: 'regress', data: 'table', size: 'hundreds', ...easy }, 'tabpfn'],
+  ['small table, must be readable', { goal: 'classify', data: 'table', size: 'hundreds', ...easy, explanation: 'full' }, 'glm'],
+  ['few labelled photographs', { goal: 'classify', data: 'image', size: 'tens', pretrained: 'similar', ...easy }, 'embed'],
+  ['many unusual images', { goal: 'classify', data: 'image', size: 'many', pretrained: 'none', ...easy }, 'cnn'],
+  ['few labels, large unlabelled pool', { goal: 'classify', data: 'image', size: 'hundreds', pretrained: 'none', unlabelled: 'yes', ...easy, compute: 'cluster' }, 'ssl'],
+  ['a model already exists', { goal: 'classify', data: 'audio', size: 'none', pretrained: 'exact', ...easy }, 'ready'],
+  ['unlabelled text', { goal: 'classify', data: 'text', size: 'none', pretrained: 'similar', ...easy }, 'llm'],
+  ['thousands of labelled texts', { goal: 'classify', data: 'text', size: 'thousands', pretrained: 'similar', ...easy }, 'finetune'],
+  ['literature questions', { goal: 'extract', texttask: 'search', data: 'text', size: 'none', ...easy }, 'rag'],
+  ['multi-step document work', { goal: 'extract', texttask: 'multi', data: 'mixed', size: 'none', ...easy }, 'agents'],
+  ['organ outlines', { goal: 'locate', loctask: 'outline', data: 'volume', size: 'hundreds', pretrained: 'similar', ...easy }, 'unet'],
+  ['animal counts', { goal: 'locate', loctask: 'count', data: 'image', size: 'thousands', pretrained: 'similar', ...easy }, 'detector'],
+  ['one seasonal series', { goal: 'forecast', data: 'series', size: 'hundreds', ...easy }, 'statfc'],
+  ['weather fields', { goal: 'forecast', data: 'field', size: 'many', physics: 'partial', ...easy, compute: 'cluster' }, 'operator'],
+  ['survey segments', { goal: 'explore', data: 'table', size: 'thousands', ...easy }, 'cluster'],
+  ['themes in text', { goal: 'explore', data: 'text', size: 'thousands', pretrained: 'similar', ...easy }, 'embed'],
+  ['adjusted association', { goal: 'explain', claim: 'association', data: 'table', size: 'hundreds', ...easy }, 'glm'],
+  ['molecular properties', { goal: 'regress', data: 'graph', size: 'thousands', pretrained: 'none', unlabelled: 'no', ...easy }, 'gnn'],
+  ['few molecules', { goal: 'regress', data: 'graph', size: 'hundreds', pretrained: 'none', unlabelled: 'no', ...easy }, 'gbm'],
+  ['interpolating between sites', { goal: 'regress', data: 'field', size: 'hundreds', physics: 'none', ...easy, stakes: 'medium' }, 'gp'],
+  ['emulator with few runs', { goal: 'simulate', simtask: 'faster', data: 'table', size: 'hundreds', physics: 'full', ...easy }, 'gp'],
+  ['equations with sparse sensors', { goal: 'simulate', simtask: 'combine', data: 'field', size: 'tens', physics: 'full', ...easy }, 'pinn'],
+  ['parameter inference', { goal: 'simulate', simtask: 'params', data: 'series', size: 'thousands', physics: 'full', ...easy }, 'sbi'],
+  ['equation discovery', { goal: 'simulate', simtask: 'equations', data: 'series', size: 'hundreds', physics: 'none', ...easy }, 'symreg'],
+  ['control in a simulator', { goal: 'optimise', acttask: 'control', size: 'many', ...easy }, 'rl'],
+  ['new molecules', { goal: 'generate', data: 'graph', size: 'many', pretrained: 'similar', ...easy }, 'diffusion'],
+  ['synthetic records', { goal: 'generate', data: 'table', size: 'thousands', ...easy }, 'ae'],
+];
+
+for (const [name, answers, method] of expected) {
+  test(`recommends ${method} for ${name}`, () => assert.equal(top(answers), method));
+}
+
+for (const example of examples) {
+  test(`worked example: ${example.title}`, () => {
+    assert.equal(top(example.answers), example.expect);
+    assert.deepEqual(walk(example.answers).answers, example.answers, 'has an answer that no longer applies');
+    assert.equal(walk(example.answers).next, null, 'leaves a question open');
+  });
+}
+
+test('rules out methods that cannot take the data', () => {
+  assert.equal(find({ goal: 'classify', data: 'table' }, 'cnn').band, 'out');
+  assert.match(find({ goal: 'classify', data: 'table' }, 'cnn').ruledOut, /tables/);
+});
+
+test('ruled-out methods always come last', () => {
+  const flags = rank({ goal: 'locate', data: 'image', size: 'none' }).map((r) => Boolean(r.ruledOut));
+  assert.deepEqual(flags, [...flags].sort());
+});
+
+test('points are the sum of the listed reasons', () => {
+  for (const r of rank(examples[0].answers).filter((x) => !x.ruledOut)) {
+    assert.equal(r.points, r.reasons.reduce((sum, x) => sum + x.points, 50), r.method.id);
+  }
+});
+
+test('changing the goal drops answers that no longer apply', () => {
+  const { answers } = walk({ goal: 'forecast', loctask: 'count', data: 'image', size: 'none', stakes: 'low' });
+  assert.deepEqual(answers, { goal: 'forecast', stakes: 'low' });
+});
+
+test('a skipped question counts as answered and changes no score', () => {
+  const without = { goal: 'classify', data: 'table' };
+  const skipped = { ...without, size: null };
+  assert.equal(remaining(skipped), remaining(without) - 1);
+  assert.deepEqual(rank(skipped).map((r) => r.points), rank(without).map((r) => r.points));
+});
+
+test('the goal cannot be skipped', () => {
+  assert.equal(walk({ goal: null }).next.id, 'goal');
+});
+
+test('links survive a round trip', () => {
+  for (const { answers } of examples) assert.deepEqual(decode(`#${encode(answers)}`), answers);
+  const skipped = { goal: 'classify', data: 'image', size: null };
+  assert.deepEqual(decode(encode(skipped)), skipped);
+  assert.equal(encode({}), '');
+});
+
+test('damaged links are ignored', () => {
+  for (const hash of ['', '#', '#results', '#a', '#a-', '#a-zz-g!-gq', '#a-gz', null]) assert.deepEqual(decode(hash), {});
+});
+
+test('each suggested change does put that method on top', () => {
+  for (const { answers } of examples) {
+    for (const { question, option, method } of whatWouldChange(answers)) {
+      assert.notEqual(method.id, top(answers));
+      assert.equal(top({ ...answers, [question.id]: option.id }), method.id);
+    }
+  }
+});
+
+test('open questions count as things that could change the answer', () => {
+  const changes = whatWouldChange({ goal: 'locate', loctask: 'outline', data: 'image' });
+  assert.ok(changes.some((c) => c.question.id === 'size' && c.method.id === 'promptseg'));
+});
+
+test('the page quotes the current thresholds', async () => {
+  const page = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(page.includes(`From ${BANDS[1].min} points a method is workable, and from ${BANDS[0].min} it is a strong fit`));
+});
+
+test('reports a close call', () => {
+  const answers = { goal: 'regress', data: 'table', size: 'tens', explanation: 'drivers', stakes: 'medium', compute: 'laptop', skills: 'code' };
+  assert.equal(recommend(answers).close, true);
+});
+
+test('sensitive data brings up governance advice', () => {
+  const text = (a) => checklist(a).map((c) => c.text).join(' ');
+  assert.match(text({ goal: 'classify', data: 'text', privacy: 'restricted' }), /data protection impact assessment/);
+  assert.doesNotMatch(text({ goal: 'classify', data: 'text', privacy: 'open' }), /data protection impact assessment/);
+});
+
+test('the summary records the answers and the recommendation', () => {
+  const text = toMarkdown(examples[1].answers, '1 January 2027');
+  assert.match(text, /## Recommended: Regression models/);
+  assert.match(text, /\* \*\*Cost of errors:\*\* Someone could be harmed/);
+  assert.ok(text.includes(baseline(examples[1].answers)));
+  assert.doesNotMatch(text, /undefined|null|provisional/);
+  assert.match(toMarkdown({ goal: 'classify' }, '1 January 2027'), /provisional/);
+});

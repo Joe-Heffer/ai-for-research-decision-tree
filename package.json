@@ -1,0 +1,12 @@
+{
+  "name": "ai-for-research-decision-tree",
+  "version": "0.1.0",
+  "description": "An interactive tool to help researchers choose a neural network or AI method",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "node --test"
+  }
+}

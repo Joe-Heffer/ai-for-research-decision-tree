@@ -1,0 +1,297 @@
+/**
+ * The decision engine: pure functions with no access to the page.
+ *
+ * Answers are an object of question id to option id. A question that the person
+ * skipped is stored as null, which counts as answered but matches no rule.
+ */
+
+import { questions } from './data/questions.js';
+import { methods } from './data/methods.js';
+import { baselines, checks } from './data/advice.js';
+
+export const START = 50;
+
+/** Lowest score in each band, best first. */
+export const BANDS = [
+  { id: 'strong', min: 78, label: 'Strong fit' },
+  { id: 'workable', min: 58, label: 'Workable' },
+  { id: 'weak', min: -Infinity, label: 'Poor fit' },
+];
+
+/** Two methods closer than this are reported as a close call. */
+export const CLOSE = 6;
+
+/** Questions whose answers describe circumstances that could change. */
+const CHANGEABLE = ['size', 'pretrained', 'unlabelled', 'physics', 'explanation', 'stakes', 'privacy', 'compute', 'skills'];
+
+const COMPUTE = ['laptop', 'gpu', 'cluster'];
+const SKILLS = ['none', 'code', 'deep'];
+
+/** True when every key of the condition matches. An array of conditions matches when any one does. */
+export function matches(condition, answers) {
+  if (!condition) return true;
+  if (Array.isArray(condition)) return condition.some((c) => matches(c, answers));
+  return Object.entries(condition).every(([id, allowed]) => allowed.includes(answers[id] ?? undefined));
+}
+
+/** The wording of a question or its help text for the current goal. */
+export function wording(text, answers) {
+  if (!text || typeof text === 'string') return text || '';
+  return text[answers.goal] ?? text.default ?? '';
+}
+
+export const getQuestion = (id) => questions.find((q) => q.id === id);
+export const getMethod = (id) => methods.find((m) => m.id === id);
+
+export function optionsFor(question, answers) {
+  return question.options.filter((o) => matches(o.when, answers));
+}
+
+export function getOption(questionId, optionId) {
+  return getQuestion(questionId)?.options.find((o) => o.id === optionId);
+}
+
+/**
+ * Work through the questions in order, keeping only the answers that still apply.
+ * Changing an early answer can remove a later question or option.
+ */
+export function walk(answers) {
+  const kept = {};
+  const path = [];
+  let next = null;
+  for (const question of questions) {
+    if (!matches(question.when, kept)) continue;
+    const value = answers[question.id];
+    const valid = (value === null && question.id !== 'goal') || optionsFor(question, kept).some((o) => o.id === value);
+    if (valid) {
+      kept[question.id] = value;
+      path.push(question);
+    } else if (!next) {
+      next = question;
+      if (question.id === 'goal') break;
+    }
+  }
+  return { answers: kept, path, next };
+}
+
+/** How many questions remain, assuming that no later answer opens another one. */
+export function remaining(answers) {
+  const { answers: kept } = walk(answers);
+  return questions.filter((q) => matches(q.when, kept) && kept[q.id] === undefined).length;
+}
+
+function traitReasons(method, answers) {
+  const reasons = [];
+  const add = (points, text) => reasons.push({ points, text });
+
+  const computeGap = COMPUTE.indexOf(method.compute) - COMPUTE.indexOf(answers.compute);
+  if (answers.compute && computeGap > 0) {
+    add(computeGap === 1 ? -12 : -22, method.compute === 'cluster'
+      ? 'Training usually needs several GPUs'
+      : 'Usually needs a GPU');
+  }
+
+  const skillsGap = SKILLS.indexOf(method.skills) - SKILLS.indexOf(answers.skills);
+  if (answers.skills && skillsGap > 0) {
+    add(skillsGap === 1 ? -10 : -20, method.skills === 'deep'
+      ? 'Goes more smoothly with someone who has trained neural networks'
+      : 'Needs someone who can write some Python or R');
+  }
+
+  const explanation = {
+    full: { open: [10, 'You can read and publish the whole model'], partial: [-10, 'Only partly readable'], opaque: [-25, 'Cannot be read directly, so it cannot explain each result in full'] },
+    drivers: { open: [6, 'Shows directly which inputs matter'], partial: [3, 'Can rank which inputs matter'], opaque: [-8, 'Finding the main drivers takes extra, approximate methods'] },
+  }[answers.explanation]?.[method.transparency];
+  if (explanation) add(...explanation);
+
+  const uncertainty = {
+    high: { native: [8, 'Reports its own uncertainty, which matters when errors do harm'], poor: [-10, 'Gives no dependable measure of its own uncertainty'] },
+    medium: { native: [3, 'Reports its own uncertainty'], poor: [-4, 'Gives no dependable measure of its own uncertainty'] },
+  }[answers.stakes]?.[method.uncertainty];
+  if (uncertainty) add(...uncertainty);
+
+  if (method.hosted && answers.privacy === 'institution') add(-4, 'Needs an open-weight model on approved machines, or a service your institution has a contract for');
+  if (method.hosted && answers.privacy === 'restricted') add(-12, 'Needs an open-weight model installed inside the secure environment');
+
+  return reasons;
+}
+
+function goalReason(method, answers) {
+  const points = method.goals[answers.goal];
+  const what = getOption('goal', answers.goal).short;
+  if (points >= 8) return { points, text: `Designed for ${what}` };
+  if (points > 0) return { points, text: `Can be used for ${what}` };
+  return { points, text: `An unusual choice for ${what}` };
+}
+
+function dataReason(method, answers) {
+  const points = method.data[answers.data];
+  const note = method.dataNotes?.[answers.data];
+  const what = getOption('data', answers.data).short;
+  if (note) return { points, text: note };
+  if (points >= 8) return { points, text: `Well suited to ${what}` };
+  if (points >= 0) return { points, text: `Can work with ${what}` };
+  return { points, text: `Awkward with ${what}` };
+}
+
+/** Score one method. Returns the total and every reason behind it. */
+export function score(method, answers) {
+  const ruledOut = (why) => ({ method, points: 0, band: 'out', ruledOut: why, reasons: [] });
+
+  if (answers.goal && !(answers.goal in method.goals)) return ruledOut(`Not a method for ${getOption('goal', answers.goal).short}`);
+  if (answers.data && !(answers.data in method.data)) return ruledOut(`Does not take ${getOption('data', answers.data).short}`);
+  for (const [condition, why] of method.never ?? []) {
+    if (matches(condition, answers)) return ruledOut(why);
+  }
+
+  const reasons = [];
+  if (answers.goal) reasons.push(goalReason(method, answers));
+  if (answers.data) reasons.push(dataReason(method, answers));
+  for (const [condition, points, text] of method.rules) {
+    if (matches(condition, answers)) reasons.push({ points, text });
+  }
+  reasons.push(...traitReasons(method, answers));
+
+  const points = reasons.reduce((sum, r) => sum + r.points, START);
+  const band = BANDS.find((b) => points >= b.min).id;
+  return { method, points, band, ruledOut: null, reasons };
+}
+
+/** Steps up in computing and skill. Ties go to the simpler method. */
+const effort = (m) => COMPUTE.indexOf(m.compute) + SKILLS.indexOf(m.skills);
+
+/** Every method, best first, with the ruled-out ones at the end. */
+export function rank(rawAnswers) {
+  const { answers } = walk(rawAnswers);
+  return methods
+    .map((m) => score(m, answers))
+    .sort((a, b) => Boolean(a.ruledOut) - Boolean(b.ruledOut)
+      || b.points - a.points
+      || effort(a.method) - effort(b.method));
+}
+
+/** What the results page shows at the top. */
+export function recommend(rawAnswers) {
+  const all = rank(rawAnswers);
+  const open = all.filter((r) => !r.ruledOut);
+  const [best, ...rest] = open;
+  const alternatives = rest.filter((r) => r.band !== 'weak').slice(0, 3);
+  return {
+    all,
+    best,
+    alternatives: alternatives.length ? alternatives : rest.slice(0, 1),
+    close: Boolean(rest[0]) && best.points - rest[0].points < CLOSE,
+  };
+}
+
+/**
+ * Change one circumstance at a time and list the changes that would put a
+ * different method on top. Questions that are open or skipped are tried too.
+ */
+export function whatWouldChange(rawAnswers) {
+  const { answers } = walk(rawAnswers);
+  const current = rank(answers)[0].method.id;
+  const changes = [];
+  for (const question of questions) {
+    if (!CHANGEABLE.includes(question.id) || !matches(question.when, answers)) continue;
+    for (const option of optionsFor(question, answers)) {
+      if (option.id === answers[question.id]) continue;
+      const best = rank({ ...answers, [question.id]: option.id })[0].method;
+      if (best.id !== current) changes.push({ question, option, method: best });
+    }
+  }
+  return changes;
+}
+
+/** The software worth showing for this kind of data. */
+export function toolsFor(method, answers) {
+  const fitting = method.tools.filter(([, , data]) => !data || !answers.data || data.includes(answers.data));
+  return fitting.length ? fitting : method.tools;
+}
+
+export const baseline = (answers) => baselines.find(([c]) => matches(c, walk(answers).answers))?.[1] ?? null;
+
+export const checklist = (answers) => {
+  const { answers: kept } = walk(answers);
+  return checks.filter(([c]) => matches(c, kept)).map(([, text, link]) => ({ text, link }));
+};
+
+/* ---------- Shared links ---------- */
+
+/** Encode answers as letters, digits and hyphens, for example "a-gc-di-n3". A skipped question ends in "z". */
+export function encode(rawAnswers) {
+  const { answers, path } = walk(rawAnswers);
+  if (!path.length) return '';
+  return ['a', ...path.map((q) => q.key + (answers[q.id] === null ? 'z' : getOption(q.id, answers[q.id]).code))].join('-');
+}
+
+/** The reverse of encode. Anything unrecognised is ignored. */
+export function decode(hash) {
+  const parts = String(hash).replace(/^#/, '').split('-');
+  if (parts.shift() !== 'a') return {};
+  const answers = {};
+  for (const part of parts) {
+    const question = questions.find((q) => q.key === part[0]);
+    if (!question) continue;
+    const code = part.slice(1);
+    const option = question.options.find((o) => o.code === code);
+    if (code === 'z') answers[question.id] = null;
+    else if (option) answers[question.id] = option.id;
+  }
+  return walk(answers).answers;
+}
+
+/* ---------- Written summary ---------- */
+
+const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
+
+/** A Markdown record of the answers and the reasoning, for a proposal, methods section or data plan. */
+export function toMarkdown(rawAnswers, date) {
+  const { answers, path, next } = walk(rawAnswers);
+  const { best, alternatives } = recommend(answers);
+  const band = (r) => BANDS.find((b) => b.id === r.band).label.toLowerCase();
+  const link = ([label, url]) => (url ? `[${label}](${url})` : label);
+  const lines = [
+    '# Choice of AI method',
+    '',
+    `Recorded on ${date}.${next ? ' Some questions were not answered, so this is provisional.' : ''}`,
+    '',
+    '## Our situation',
+    '',
+    ...path.map((q) => `* **${q.name}:** ${answers[q.id] === null ? 'Not sure' : getOption(q.id, answers[q.id]).label}`),
+    '',
+    `## Recommended: ${best.method.name}`,
+    '',
+    `${best.method.summary} (${band(best)})`,
+    '',
+    ...best.reasons.filter((r) => r.points).map((r) => `* ${signed(r.points)}: ${r.text}`),
+    '',
+    `Avoid it if: ${best.method.avoid}`,
+    '',
+    '### First steps',
+    '',
+    ...best.method.steps.map((s, i) => `${i + 1}. ${s}`),
+    '',
+    `Software: ${toolsFor(best.method, answers).map(link).join(', ')}`,
+    '',
+    '## Also consider',
+    '',
+    ...alternatives.map((r) => `* **${r.method.name}** (${band(r)}). ${r.method.summary}`),
+    '',
+    '## Baseline to beat',
+    '',
+    baseline(answers) ?? 'The simplest method your field already accepts.',
+    '',
+    '## Before we start',
+    '',
+    ...checklist(answers).map((c) => `* ${c.text}${c.link ? ` See ${link(c.link)}.` : ''}`),
+    '',
+    '## Reading',
+    '',
+    ...best.method.reading.map((r) => `* ${link(r)}`),
+    '',
+    'The points are expert judgement, with no measurement behind them. Treat this as a starting point for discussion.',
+    '',
+  ];
+  return lines.join('\n');
+}
