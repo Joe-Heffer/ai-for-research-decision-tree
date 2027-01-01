@@ -1,0 +1,21 @@
+name: Bug report
+description: Something on the site is broken or behaves unexpectedly
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe what you did, what you saw and what you expected.
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link to your answers
+      description: Copy the address from your browser. It records your answers, so leave it out if they are sensitive.
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and device
+      placeholder: Firefox on Android, light theme

@@ -55,6 +55,7 @@ Content is separated from the application logic:
 | `js/data/methods.js` | Method families, descriptions, scoring rules, software, and reading |
 | `js/data/evidence.js` | Sources for individual scoring rules |
 | `js/data/advice.js` | Baselines, pre-flight checks, and worked examples |
+| `js/data/glossary.js` | Plain-English meanings of hard terms |
 | `js/diagrams.js` | Captioned diagrams (required for every method) |
 | `js/engine.js` | Scoring, ranking, shared links, and Markdown export |
 | `js/tree.js` / `js/app.js` | Tree visualisation and page UI |

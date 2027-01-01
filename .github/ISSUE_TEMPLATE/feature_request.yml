@@ -1,0 +1,18 @@
+name: Suggest an improvement
+description: A new method, question or feature
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: Describe the research problem or task that the tool does not help with.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help?
+      description: For a new method, say when it suits, when it does not, and cite some reading.
+    validations:
+      required: true
