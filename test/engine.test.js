@@ -15,6 +15,7 @@ import {
   recommend,
   remaining,
   reviewNote,
+  skillsHelp,
   toMarkdown,
   walk,
   whatWouldChange,
@@ -273,4 +274,36 @@ test('a correction link names the method and nothing else', () => {
   assert.equal(url.pathname, '/Joe-Heffer/ai-for-research-decision-tree/issues/new');
   assert.equal(url.searchParams.get('title'), 'Correction: Regression models');
   assert.match(url.searchParams.get('body'), /`glm`/);
+});
+
+const noLabels = { goal: 'classify', data: 'table', size: 'none', compute: 'laptop', skills: 'none' };
+
+test('with no labels and no label-free method, the advice is to label first', () => {
+  const result = recommend(noLabels);
+  assert.ok(result.labelFirst);
+  assert.deepEqual(result.alternatives, []);
+  assert.ok(result.best.reasons.some((r) => r.points < 0 && /labelled examples/.test(r.text)));
+  assert.match(toMarkdown(noLabels, '1 January 2027'), /## Recommended: Label some examples first/);
+});
+
+test('a method that needs no labels is recommended ahead of labelling', () => {
+  const result = recommend({ goal: 'classify', data: 'text', size: 'none', pretrained: 'similar', ...easy });
+  assert.equal(result.labelFirst, null);
+  assert.equal(result.best.method.id, 'llm');
+});
+
+test('alternatives are never poor fits', () => {
+  for (const { answers } of examples) {
+    for (const r of recommend(answers).alternatives) assert.notEqual(r.band, 'weak');
+  }
+});
+
+test('missing skills bring up tools and people', () => {
+  const glm = methods.find((m) => m.id === 'glm');
+  assert.deepEqual(
+    skillsHelp(glm, noLabels).tools.map(([name]) => name),
+    ['JASP', 'Orange'],
+  );
+  assert.equal(skillsHelp(glm, { ...noLabels, skills: 'code' }), null);
+  assert.match(toMarkdown(noLabels, '1 January 2027'), /research software engineer/);
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { baselines, checks, examples } from '../js/data/advice.js';
+import { baselines, checks, examples, labelling, skillsAdvice } from '../js/data/advice.js';
 import { families, methods } from '../js/data/methods.js';
 import { questions } from '../js/data/questions.js';
 import { diagram, diagrams } from '../js/diagrams.js';
@@ -94,7 +94,7 @@ test('every method has a diagram with a caption', () => {
 });
 
 test('advice is well formed', () => {
-  for (const [c] of [...baselines, ...checks]) checkCondition(c, 'advice');
+  for (const [c] of [...baselines, ...checks, ...skillsAdvice.tools]) checkCondition(c, 'advice');
   for (const e of examples) {
     assert.ok(methods.some((m) => m.id === e.expect));
     assert.ok(e.takeaway, `${e.title} takeaway`);
@@ -172,7 +172,7 @@ test('text shown to people uses typographic quotation marks', () => {
   look(questions, 'questions');
   look(families, 'families');
   look(methods, 'methods');
-  look([baselines, checks, examples], 'advice');
+  look([baselines, checks, examples, labelling, skillsAdvice], 'advice');
   for (const [id, d] of Object.entries(diagrams)) look(d.caption, `diagram ${id}`);
 });
 

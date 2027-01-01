@@ -1175,3 +1175,7 @@ dialog .close {
 dialog .columns {
   margin-top: 22px;
 }
+
+.skills-help {
+  margin-block: 1.5rem;
+}

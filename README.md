@@ -70,7 +70,7 @@ Readers can report errors with the “Suggest a correction” link under each me
 
 ### Deployment
 
-Pushing to `main` lints, runs tests, checks accessibility, and deploys the site to GitHub Pages via `.github/workflows/pages.yml`.
+Pull requests are linted, tested and checked for accessibility. Pushing a change to the site (or to the workflow) on `main` repeats those checks and deploys to GitHub Pages via `.github/workflows/pages.yml`. To deploy by hand, run the workflow from the Actions tab.
 
 ## Privacy
 

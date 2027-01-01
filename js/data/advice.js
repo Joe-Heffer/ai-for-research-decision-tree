@@ -141,6 +141,50 @@ export const checks = [
   ],
 ];
 
+/** Shown in place of a method when there are no labels and nothing fits without them. */
+export const labelling = {
+  title: 'Label some examples first',
+  summary:
+    'You have no labelled examples, and none of the methods that suit your answers can learn this task without them. Label a sample before choosing a model.',
+  steps: [
+    'Write down what each label or value means, with examples of difficult cases.',
+    'Label a random sample, aiming for at least 100 independent examples.',
+    'Have a second person label part of the same sample and measure how often you agree.',
+    'Set some labelled examples aside for the final test, then answer these questions again with your new count.',
+  ],
+  tools: [
+    ['A spreadsheet, for tables', null],
+    ['Label Studio (images, text, audio and time series)', 'https://labelstud.io/'],
+  ],
+};
+
+/** Shown when a method needs more skill than the person has. */
+export const skillsAdvice = {
+  text: {
+    code: 'This method needs someone who writes Python or R. Find that help before you start, or try a graphical tool that fits simpler models.',
+    deep: 'This method needs someone who has trained neural networks. Find that help before you start.',
+  },
+  /* [condition, name, address, note]. Offered only when nobody writes code. */
+  tools: [
+    [{ data: ['table'] }, 'JASP', 'https://jasp-stats.org/', 'free point-and-click statistics, including regression.'],
+    [
+      { data: ['table', 'image', 'text'] },
+      'Orange',
+      'https://orangedatamining.com/',
+      'free visual machine learning, with add-ons for images and text.',
+    ],
+  ],
+  /* [name, address, note] */
+  people: [
+    [
+      'A research software engineer',
+      'https://society-rse.org/',
+      'ask whether your institution has a central team. The Society of Research Software Engineering is a place to start.',
+    ],
+    ['A statistics consultancy', null, 'many universities run one, or a drop-in clinic, for staff and students.'],
+  ],
+};
+
 /** Worked examples. The expected method is checked by the tests. */
 export const examples = [
   {

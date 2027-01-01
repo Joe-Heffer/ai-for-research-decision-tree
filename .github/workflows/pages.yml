@@ -1,54 +1,65 @@
 name: Deploy to GitHub Pages
 
 on:
+  # Pull requests check every change. Pushes to main only run when the published
+  # site or this workflow changes, as anything else would redeploy the same files.
   push:
     branches: [main]
+    paths:
+      - index.html
+      - css/**
+      - js/**
+      - assets/**
+      - .github/workflows/pages.yml
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-jobs:
-  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      # The same hooks that run on each commit. The tests have their own job.
-      - run: pipx run pre-commit==4.7.0 run --all-files --show-diff-on-failure
-        env:
-          SKIP: npm-test
+# A new commit on a pull request cancels the run for the previous one.
+# Other runs get a group of their own, so none is cancelled or dropped.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
-  test:
+jobs:
+  check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
-      - run: npm test
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.pre-commit-config.yaml') }}
+      # The same hooks that run on each commit, including the tests.
+      - run: pipx run pre-commit==4.7.0 run --all-files --show-diff-on-failure
 
   accessibility:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
-      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm ci --no-audit --no-fund
+      # The check runs headless, so the headless shell is all it needs.
+      - run: npx --no-install playwright install --with-deps --only-shell chromium
       - run: npm run a11y
 
   deploy:
-    needs: [lint, test, accessibility]
+    needs: [check, accessibility]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       pages: write

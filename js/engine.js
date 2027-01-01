@@ -5,9 +5,9 @@
  * skipped is stored as null, which counts as answered but matches no rule.
  */
 
-import { baselines, checks } from './data/advice.js';
+import { baselines, checks, labelling, skillsAdvice } from './data/advice.js';
 import { methods } from './data/methods.js';
-import { questions } from './data/questions.js';
+import { LABELLED, questions } from './data/questions.js';
 
 export const START = 50;
 
@@ -93,6 +93,9 @@ export function remaining(answers) {
 function traitReasons(method, answers) {
   const reasons = [];
   const add = (points, text) => reasons.push({ points, text });
+
+  if (method.needsLabels && answers.size === 'none' && LABELLED.includes(answers.goal))
+    add(-30, 'Cannot be trained until you have labelled examples');
 
   const computeGap = COMPUTE.indexOf(method.compute) - COMPUTE.indexOf(answers.compute);
   if (answers.compute && computeGap > 0) {
@@ -202,17 +205,39 @@ export function rank(rawAnswers) {
     );
 }
 
-/** What the results page shows at the top. */
+/**
+ * What the results page shows at the top. `labelFirst` is set when there are no
+ * labelled examples and nothing fits without them. It holds the method that would
+ * lead once some had been labelled.
+ */
 export function recommend(rawAnswers) {
-  const all = rank(rawAnswers);
+  const { answers } = walk(rawAnswers);
+  const all = rank(answers);
   const open = all.filter((r) => !r.ruledOut);
   const [best, ...rest] = open;
-  const alternatives = rest.filter((r) => r.band !== 'weak').slice(0, 3);
+  const unlabelled = answers.size === 'none' && LABELLED.includes(answers.goal);
+  const labelFirst =
+    unlabelled && (best.method.needsLabels || best.band === 'weak')
+      ? rank({ ...answers, size: 'hundreds' })[0].method
+      : null;
   return {
     all,
     best,
-    alternatives: alternatives.length ? alternatives : rest.slice(0, 1),
+    labelFirst,
+    alternatives: labelFirst ? [] : rest.filter((r) => r.band !== 'weak').slice(0, 3),
     close: Boolean(rest[0]) && best.points - rest[0].points < CLOSE,
+  };
+}
+
+/** Where to turn when the method needs more skill than is to hand. Null when it does not. */
+export function skillsHelp(method, rawAnswers) {
+  const { answers } = walk(rawAnswers);
+  if (!answers.skills || SKILLS.indexOf(method.skills) <= SKILLS.indexOf(answers.skills)) return null;
+  const tools = answers.skills === 'none' ? skillsAdvice.tools.filter(([c]) => matches(c, answers)) : [];
+  return {
+    text: skillsAdvice.text[method.skills],
+    tools: tools.map(([, ...tool]) => tool),
+    people: skillsAdvice.people,
   };
 }
 
@@ -309,7 +334,6 @@ export function decode(hash) {
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 const sentence = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
 
-/** A Markdown record of the answers and the reasoning, for a proposal, methods section or data plan. */
 /** Who last checked a method and when, or that nobody has yet. */
 export function reviewNote({ reviewed }) {
   if (!reviewed) return 'Not yet reviewed.';
@@ -331,9 +355,12 @@ export function correctionUrl({ id, name }) {
   return `https://github.com/Joe-Heffer/ai-for-research-decision-tree/issues/new?${query}`;
 }
 
+/** A Markdown record of the answers and the reasoning, for a proposal, methods section or data plan. */
 export function toMarkdown(rawAnswers, date) {
   const { answers, path, next } = walk(rawAnswers);
-  const { best, alternatives } = recommend(answers);
+  const { best, alternatives, labelFirst } = recommend(answers);
+  const method = labelFirst ?? best.method;
+  const help = skillsHelp(method, answers);
   const flips = whatWouldChange(answers);
   const band = (r) => BANDS.find((b) => b.id === r.band).label.toLowerCase();
   const link = ([label, url]) => (url ? `[${label}](${url})` : label);
@@ -348,30 +375,64 @@ export function toMarkdown(rawAnswers, date) {
       (q) => `* **${q.name}:** ${answers[q.id] === null ? 'Not sure' : getOption(q.id, answers[q.id]).label}`,
     ),
     '',
-    `## Recommended: ${best.method.name}`,
-    '',
-    `${best.method.summary} (${band(best)})`,
-    '',
-    best.method.how,
-    '',
-    `${reviewNote(best.method)} Scores are expert judgement and have not been empirically validated.`,
-    '',
-    ...best.reasons.filter((r) => r.points).map((r) => `* ${signed(r.points)}: ${sentence(r.text)}`),
-    '',
+    ...(labelFirst
+      ? [
+          `## Recommended: ${labelling.title}`,
+          '',
+          labelling.summary,
+          '',
+          ...labelling.steps.map((s, i) => `${i + 1}. ${s}`),
+          '',
+          `Software: ${labelling.tools.map(link).join(', ')}`,
+          '',
+          `## Once you have labels: ${method.name}`,
+          '',
+          method.summary,
+          '',
+          `${reviewNote(method)} Scores are expert judgement and have not been empirically validated.`,
+          '',
+        ]
+      : [
+          `## Recommended: ${method.name}`,
+          '',
+          `${method.summary} (${band(best)})`,
+          '',
+          method.how,
+          '',
+          `${reviewNote(method)} Scores are expert judgement and have not been empirically validated.`,
+          '',
+          ...best.reasons.filter((r) => r.points).map((r) => `* ${signed(r.points)}: ${sentence(r.text)}`),
+          '',
+        ]),
     '### When to look elsewhere',
     '',
-    best.method.avoid,
+    method.avoid,
     '',
     '### First steps',
     '',
-    ...best.method.steps.map((s, i) => `${i + 1}. ${s}`),
+    ...method.steps.map((s, i) => `${i + 1}. ${s}`),
     '',
-    `Software: ${toolsFor(best.method, answers).map(link).join(', ')}`,
+    `Software: ${toolsFor(method, answers).map(link).join(', ')}`,
     '',
-    '## Also consider',
-    '',
-    ...alternatives.map((r) => `* **${r.method.name}** (${band(r)}). ${r.method.summary}`),
-    '',
+    ...(help
+      ? [
+          '## Filling the skills gap',
+          '',
+          help.text,
+          '',
+          ...help.tools.map(([label, url, note]) => `* ${link([label, url])}: ${note}`),
+          ...help.people.map(([label, url, note]) => `* ${link([label, url])}: ${note}`),
+          '',
+        ]
+      : []),
+    ...(alternatives.length
+      ? [
+          '## Also consider',
+          '',
+          ...alternatives.map((r) => `* **${r.method.name}** (${band(r)}). ${r.method.summary}`),
+          '',
+        ]
+      : []),
     ...(flips.length
       ? [
           '## What would change this choice',
@@ -392,7 +453,7 @@ export function toMarkdown(rawAnswers, date) {
     '',
     '## Reading',
     '',
-    ...best.method.reading.map((r) => `* ${link(r)}`),
+    ...method.reading.map((r) => `* ${link(r)}`),
     '',
     'The scoring weights reflect expert judgement informed by the cited literature rather than empirical calibration. Treat this record as a structured starting point for review.',
     '',

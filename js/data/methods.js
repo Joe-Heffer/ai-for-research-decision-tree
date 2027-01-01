@@ -22,6 +22,7 @@
  * skills         Least that is comfortable: 'none', 'code' or 'deep'.
  * transparency   'open' (readable), 'partial' or 'opaque'.
  * uncertainty    'native', 'addon' (needs an extra step) or 'poor'.
+ * needsLabels    true when it cannot learn to classify, predict or locate without labelled examples.
  * hosted         true when the common way to run it sends data to an outside service.
  * reviewed       Optional { date: 'YYYY-MM-DD', by: 'Name' }. Add it only when that person has
  *                checked the description, rules, software and reading. Leave it out otherwise.
@@ -104,6 +105,7 @@ export const methods = [
         'A regression coefficient reflects a causal effect only when the study design rules out confounding',
       ],
     ],
+    needsLabels: true,
     compute: 'laptop',
     skills: 'code',
     transparency: 'open',
@@ -205,6 +207,7 @@ export const methods = [
         'Cannot incorporate governing equations or return a symbolic formula',
       ],
     ],
+    needsLabels: true,
     compute: 'laptop',
     skills: 'code',
     transparency: 'partial',
@@ -266,6 +269,7 @@ export const methods = [
       ],
     ],
     never: [[{ simtask: ['equations'] }, 'Produces numerical predictions rather than a symbolic formula']],
+    needsLabels: true,
     compute: 'laptop',
     skills: 'code',
     transparency: 'partial',
@@ -445,11 +449,6 @@ export const methods = [
     dataNotes: { mixed: 'Embed each modality separately, then concatenate the resulting vectors into one table' },
     rules: [
       [
-        { goal: ['classify', 'regress'], size: ['none'] },
-        -30,
-        'The lightweight model trained on top still needs labelled examples',
-      ],
-      [
         { goal: ['classify', 'regress', 'extract'], size: ['tens', 'hundreds'] },
         12,
         'Only the small head model is fitted, so modest label counts are enough',
@@ -472,6 +471,7 @@ export const methods = [
         'Retrieves similar passages, but cannot synthesise answers to questions on its own',
       ],
     ],
+    needsLabels: true,
     compute: 'laptop',
     skills: 'code',
     transparency: 'opaque',
@@ -604,6 +604,7 @@ export const methods = [
       [{ size: ['many'] }, -18, 'Exceeds the table sizes tested in published evaluations'],
       [{ size: ['thousands'], compute: ['laptop'] }, -8, 'Noticeably slow on CPU at this table size'],
     ],
+    needsLabels: true,
     compute: 'laptop',
     skills: 'code',
     transparency: 'opaque',
@@ -705,6 +706,12 @@ export const methods = [
         { goal: ['generate'], data: ['table', 'image', 'audio'] },
         -12,
         'Designed primarily for text; dedicated generative models suit this output better',
+      ],
+    ],
+    never: [
+      [
+        { goal: ['classify', 'regress'], data: ['table'], size: ['none'] },
+        'Unreliable at labelling rows of numbers without labelled examples to check it against',
       ],
     ],
     compute: 'laptop',
@@ -952,6 +959,7 @@ export const methods = [
         'Does not incorporate governing equations or return formulas on its own',
       ],
     ],
+    needsLabels: true,
     compute: 'laptop',
     skills: 'deep',
     transparency: 'opaque',
@@ -1246,6 +1254,7 @@ export const methods = [
       [{ pretrained: ['none'] }, 10, 'Valuable when no suitable public pretrained model exists for your instrument'],
     ],
     never: [[{ unlabelled: ['no'] }, 'Requires a large unlabelled pool of matching data']],
+    needsLabels: true,
     compute: 'cluster',
     skills: 'deep',
     transparency: 'opaque',
@@ -1378,6 +1387,7 @@ export const methods = [
       [{ physics: ['none'] }, 'Requires governing equations to penalise during training'],
       [{ simtask: ['equations'] }, 'Requires equations as input rather than discovering them'],
     ],
+    needsLabels: true,
     compute: 'gpu',
     skills: 'deep',
     transparency: 'opaque',
@@ -1416,6 +1426,7 @@ export const methods = [
       [{ size: ['thousands', 'many'] }, 13, 'Provides enough simulator runs to capture field-to-field dynamics'],
     ],
     never: [[{ simtask: ['equations'] }, 'Outputs predicted fields rather than explicit symbolic equations']],
+    needsLabels: true,
     compute: 'gpu',
     skills: 'deep',
     transparency: 'opaque',
@@ -1471,6 +1482,7 @@ export const methods = [
       [{ size: ['hundreds', 'thousands'] }, 6, 'Enough data to distinguish competing candidate formulas reliably'],
       [{ physics: ['partial'] }, 4, 'Known terms narrow the search space and improve recovery'],
     ],
+    needsLabels: true,
     compute: 'laptop',
     skills: 'code',
     transparency: 'open',
