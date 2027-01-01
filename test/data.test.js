@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { baselines, checks, examples } from '../js/data/advice.js';
+import { baselines, checks, examples, labelFirst } from '../js/data/advice.js';
 import { families, methods } from '../js/data/methods.js';
 import { labelling, noLabelling, plans } from '../js/data/planning.js';
 import { questions } from '../js/data/questions.js';
@@ -173,7 +173,7 @@ test('text shown to people uses typographic quotation marks', () => {
   look(questions, 'questions');
   look(families, 'families');
   look(methods, 'methods');
-  look([baselines, checks, examples], 'advice');
+  look([baselines, checks, examples, labelFirst], 'advice');
   look([plans, labelling, noLabelling], 'planning');
   for (const [id, d] of Object.entries(diagrams)) look(d.caption, `diagram ${id}`);
 });

@@ -17,6 +17,7 @@ import {
   journey,
   linkTo,
   methodsParagraph,
+  nextLabels,
   rank,
   recommend,
   remaining,
@@ -318,4 +319,61 @@ test('effort reflects the labels, skills and data rules in the answers', () => {
   const llm = (privacy) => effortFor(getMethod('llm'), { goal: 'extract', data: 'text', privacy }).compute.value;
   assert.match(llm('open'), /Pay per use/);
   assert.doesNotMatch(llm('restricted'), /Pay per use/);
+});
+
+test('asks for labels first when every method needs them', () => {
+  const answers = { goal: 'locate', loctask: 'outline', data: 'series', size: 'none', unlabelled: 'no' };
+  assert.equal(recommend(answers).best, undefined);
+  assert.equal(nextLabels(answers).method.id, 'unet');
+  assert.equal(nextLabels(answers).option.id, 'tens');
+  assert.equal(methodsParagraph(answers), null);
+  assert.equal(journey(answers).at(-1).leader, null);
+  assert.ok(whatWouldChange(answers).some((c) => c.question.id === 'size'));
+  const text = toMarkdown(answers, '1 January 2027');
+  assert.match(text, /## No method fits yet/);
+  assert.match(text, /Label some data first/);
+  assert.ok(text.includes(encode(answers)));
+  assert.doesNotMatch(text, /undefined|null|## Recommended|Draft methods/);
+  assert.equal(nextLabels(examples[0].answers), null);
+
+  assert.equal(nextLabels(answers).weak, false);
+  const limited = { ...answers, stakes: 'low', privacy: 'open', compute: 'laptop', skills: 'none' };
+  assert.equal(nextLabels({ ...limited, loctask: 'count' }).weak, true);
+  assert.match(toMarkdown({ ...limited, loctask: 'count' }, '1 January 2027'), /still be a poor fit/);
+});
+
+test('only missing labels can rule every method out, and there is always a way forward', () => {
+  /* These are the questions that methods use to rule themselves out. */
+  const decisive = [
+    'goal',
+    'loctask',
+    'texttask',
+    'claim',
+    'simtask',
+    'acttask',
+    'data',
+    'size',
+    'pretrained',
+    'unlabelled',
+    'physics',
+  ];
+  for (const m of methods)
+    for (const [c] of m.never ?? [])
+      for (const key of [c].flat().flatMap(Object.keys)) assert.ok(decisive.includes(key), `${m.id} ${key}`);
+  let found = 0;
+  const visit = (answers) => {
+    const { next } = walk(answers);
+    if (next && decisive.includes(next.id)) {
+      const choices = next.options.filter((o) => walk({ ...answers, [next.id]: o.id }).answers[next.id] === o.id);
+      for (const o of choices) visit({ ...answers, [next.id]: o.id });
+      if (next.id !== 'goal') visit({ ...answers, [next.id]: null });
+    } else if (!recommend(answers).best) {
+      found += 1;
+      assert.equal(answers.size, 'none', JSON.stringify(answers));
+      assert.ok(nextLabels(answers), JSON.stringify(answers));
+      assert.ok(baseline(answers));
+    }
+  };
+  visit({});
+  assert.ok(found > 0);
 });

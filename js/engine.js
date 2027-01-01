@@ -5,7 +5,7 @@
  * skipped is stored as null, which counts as answered but matches no rule.
  */
 
-import { baselines, checks } from './data/advice.js';
+import { baselines, checks, labelFirst } from './data/advice.js';
 import { methods } from './data/methods.js';
 import { labelling, noLabelling, plans } from './data/planning.js';
 import { questions } from './data/questions.js';
@@ -214,7 +214,7 @@ export function rank(rawAnswers) {
     );
 }
 
-/** What the results page shows at the top. */
+/** What the results page shows at the top. `best` is undefined when every method is ruled out: see nextLabels. */
 export function recommend(rawAnswers) {
   const all = rank(rawAnswers);
   const open = all.filter((r) => !r.ruledOut);
@@ -234,14 +234,14 @@ export function recommend(rawAnswers) {
  */
 export function whatWouldChange(rawAnswers) {
   const { answers } = walk(rawAnswers);
-  const current = rank(answers)[0].method.id;
+  const current = recommend(answers).best?.method.id;
   const changes = [];
   for (const question of questions) {
     if (!CHANGEABLE.includes(question.id) || !matches(question.when, answers)) continue;
     for (const option of optionsFor(question, answers)) {
       if (option.id === answers[question.id]) continue;
-      const best = rank({ ...answers, [question.id]: option.id })[0].method;
-      if (best.id !== current) changes.push({ question, option, method: best });
+      const { best } = recommend({ ...answers, [question.id]: option.id });
+      if (best && best.method.id !== current) changes.push({ question, option, method: best.method });
     }
   }
   return changes;
@@ -250,6 +250,7 @@ export function whatWouldChange(rawAnswers) {
 /**
  * Replay the answers in order. Each step records the methods that the answer
  * ruled out, how many are left, and which method led once it was given.
+ * The leader is null when no method is left.
  */
 export function journey(rawAnswers) {
   const { answers, path } = walk(rawAnswers);
@@ -260,15 +261,16 @@ export function journey(rawAnswers) {
     soFar[question.id] = answers[question.id];
     const left = rank(soFar).filter((r) => !r.ruledOut);
     const now = left.map((r) => r.method);
+    const first = left[0] ?? { method: null, points: 0 };
     const step = {
       question,
       option: getOption(question.id, answers[question.id]) ?? null,
       removed: open.filter((m) => !now.includes(m)),
       left: now.length,
-      leader: left[0].method,
-      points: left[0].points,
-      tied: left.filter((r) => r.points === left[0].points).length - 1,
-      changed: left[0].method !== leader,
+      leader: first.method,
+      points: first.points,
+      tied: Math.max(0, left.filter((r) => r.points === first.points).length - 1),
+      changed: first.method !== leader,
     };
     open = now;
     leader = step.leader;
@@ -388,6 +390,30 @@ export function effortFor(method, rawAnswers) {
   };
 }
 
+/**
+ * For answers that rule every method out because nothing is labelled: the smallest amount of
+ * labelled data that makes a method at least workable, that method, and the effort to get there.
+ * When labels alone are not enough, the highest-scoring method instead, marked as weak.
+ */
+export function nextLabels(rawAnswers) {
+  const { answers } = walk(rawAnswers);
+  if (recommend(answers).best) return null;
+  const choices = optionsFor(getQuestion('size'), answers)
+    .map((option) => ({ option, best: recommend({ ...answers, size: option.id }).best }))
+    .filter((c) => c.best);
+  const workable = choices.find((c) => c.best.band !== 'weak');
+  const chosen = workable ?? choices.sort((x, y) => y.best.points - x.best.points)[0];
+  if (!chosen) return null;
+  const { method } = chosen.best;
+  return { option: chosen.option, method, weak: !workable, effort: effortFor(method, answers).labelling };
+}
+
+/** What the labels would achieve, for the page and the written summary. */
+export const labelTarget = ({ option, weak }) =>
+  weak
+    ? 'This would still be a poor fit after labelling. Look for more computing, or help from a research software engineer, before you commit to labelling.'
+    : `Becomes workable with labelled data in this range: ${option.label}.`;
+
 /** The leading method beside its closest one or two alternatives, as rows of a table. */
 export function compareMethods(rawAnswers) {
   const { answers } = walk(rawAnswers);
@@ -487,10 +513,11 @@ const PRIVACY_PLAN = {
   restricted: 'Data will stay inside a secure research environment.',
 };
 
-/** A short first draft for a methods section or grant application, meant to be edited. */
+/** A short first draft for a methods section or grant application, meant to be edited. Null when no method fits. */
 export function methodsParagraph(rawAnswers) {
   const { answers } = walk(rawAnswers);
   const { best, alternatives } = recommend(answers);
+  if (!best) return null;
   const { method } = best;
   const goal = getOption('goal', answers.goal).short;
   const data = getOption('data', answers.data)?.short;
@@ -529,34 +556,78 @@ export function methodsParagraph(rawAnswers) {
 
 /** Why the draft paragraph may not be ready to use, if there is a reason. */
 export function draftWarning(rawAnswers) {
-  if (recommend(rawAnswers).best.band === 'weak')
+  if (recommend(rawAnswers).best?.band === 'weak')
     return 'No method fits these answers well, so do not use this paragraph until you have dealt with the penalties.';
   if (remaining(rawAnswers)) return 'Some questions are unanswered, so this paragraph may change.';
   return null;
 }
 
-/**
- * A Markdown record of the answers and the reasoning, for a proposal, methods section or data plan.
- * `site` is the address of the page, so that the link reopens the copy of the tool that was used.
- */
-export function toMarkdown(rawAnswers, date, site = SITE) {
-  const { answers, path, next } = walk(rawAnswers);
+const markdownLink = ([label, url]) => (url ? `[${label}](${url})` : label);
+
+const situationLines = (answers, path) => [
+  '## Our situation',
+  '',
+  ...path.map((q) => `* **${q.name}:** ${answers[q.id] === null ? 'Not sure' : getOption(q.id, answers[q.id]).label}`),
+  '',
+];
+
+const flipLines = (flips, title) =>
+  flips.length
+    ? [title, '', ...flips.map((f) => `* **${f.question.name}:** ${f.option.label} → ${f.method.name}`), '']
+    : [];
+
+const checkLines = (answers) => [
+  '## Before we start',
+  '',
+  ...checklist(answers).map((c) => `* ${c.text}${c.link ? ` See ${markdownLink(c.link)}.` : ''}`),
+  '',
+];
+
+/** The middle of the summary when every method is ruled out. */
+function labelFirstLines(answers, path) {
+  const target = nextLabels(answers);
+  return [
+    `## ${labelFirst.title}`,
+    '',
+    `${labelFirst.lead} ${ours(labelFirst.why).replace('You have', 'We have')}`,
+    '',
+    '### First steps',
+    '',
+    ...labelFirst.steps.map((s, i) => `${i + 1}. ${s}`),
+    '',
+    '### Baseline to beat',
+    '',
+    baseline(answers) ?? 'The simplest method your field already accepts.',
+    '',
+    '### Main risk',
+    '',
+    labelFirst.risk,
+    '',
+    ...(target
+      ? [
+          '### What to aim for',
+          '',
+          `* **Method to plan for:** ${target.method.name}. ${labelTarget(target)}`,
+          `* **Labelling:** ${target.effort.value}. ${target.effort.note}`,
+          '',
+        ]
+      : []),
+    ...situationLines(answers, path),
+    ...flipLines(whatWouldChange(answers), '## What would make a method possible'),
+    ...checkLines(answers),
+  ];
+}
+
+/** The middle of the summary when a method is recommended. */
+function methodLines(answers, path) {
   const { best, alternatives } = recommend(answers);
-  const flips = whatWouldChange(answers);
   const plan = actionPlan(best, answers);
   const effort = effortFor(best.method, answers);
   const table = compareMethods(answers);
   const warning = draftWarning(answers);
   const band = (r) => BANDS.find((b) => b.id === r.band).label.toLowerCase();
-  const link = ([label, url]) => (url ? `[${label}](${url})` : label);
   const tableRow = (cells) => `| ${cells.join(' | ')} |`;
-  const lines = [
-    '# Choice of AI method',
-    '',
-    `Recorded on ${date} with the ${TITLE}, version ${VERSION}.${next ? ' Some questions were left unanswered, so this summary is provisional.' : ''}`,
-    '',
-    `Check or change these answers: <${linkTo(answers, site)}>`,
-    '',
+  return [
     `## Recommended: ${best.method.name}`,
     '',
     `${best.method.summary} (${band(best)})`,
@@ -600,12 +671,7 @@ export function toMarkdown(rawAnswers, date, site = SITE) {
           '',
         ]
       : []),
-    '## Our situation',
-    '',
-    ...path.map(
-      (q) => `* **${q.name}:** ${answers[q.id] === null ? 'Not sure' : getOption(q.id, answers[q.id]).label}`,
-    ),
-    '',
+    ...situationLines(answers, path),
     '## Why this method',
     '',
     best.method.how,
@@ -616,7 +682,7 @@ export function toMarkdown(rawAnswers, date, site = SITE) {
     '',
     best.method.avoid,
     '',
-    `Software: ${toolsFor(best.method, answers).map(link).join(', ')}`,
+    `Software: ${toolsFor(best.method, answers).map(markdownLink).join(', ')}`,
     '',
     ...(alternatives.length
       ? [
@@ -626,22 +692,30 @@ export function toMarkdown(rawAnswers, date, site = SITE) {
           '',
         ]
       : []),
-    ...(flips.length
-      ? [
-          '## What would change this choice',
-          '',
-          ...flips.map((f) => `* **${f.question.name}:** ${f.option.label} → ${f.method.name}`),
-          '',
-        ]
-      : []),
-    '## Before we start',
-    '',
-    ...checklist(answers).map((c) => `* ${c.text}${c.link ? ` See ${link(c.link)}.` : ''}`),
-    '',
+    ...flipLines(whatWouldChange(answers), '## What would change this choice'),
+    ...checkLines(answers),
     '## Reading',
     '',
-    ...best.method.reading.map((r) => `* ${link(r)}`),
+    ...best.method.reading.map((r) => `* ${markdownLink(r)}`),
     '',
+  ];
+}
+
+/**
+ * A Markdown record of the answers and the reasoning, for a proposal, methods section or data plan.
+ * `site` is the address of the page, so that the link reopens the copy of the tool that was used.
+ */
+export function toMarkdown(rawAnswers, date, site = SITE) {
+  const { answers, path, next } = walk(rawAnswers);
+  const { best } = recommend(answers);
+  const lines = [
+    '# Choice of AI method',
+    '',
+    `Recorded on ${date} with the ${TITLE}, version ${VERSION}.${next ? ' Some questions were left unanswered, so this summary is provisional.' : ''}`,
+    '',
+    `Check or change these answers: <${linkTo(answers, site)}>`,
+    '',
+    ...(best ? methodLines(answers, path) : labelFirstLines(answers, path)),
     '## How to cite the tool',
     '',
     citation(date),

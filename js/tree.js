@@ -78,7 +78,7 @@ export function drawTree(host, { results, started, showOut }, onSelect) {
       0,
     );
   const wide = width >= 600;
-  const bestId = started ? results[0].method.id : null;
+  const bestId = started && !results[0].ruledOut ? results[0].method.id : null;
   const order = new Map(results.map((r, i) => [r.method.id, i]));
   const byFamily = (id) =>
     results

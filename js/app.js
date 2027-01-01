@@ -1,9 +1,10 @@
-import { examples } from './data/advice.js';
+import { examples, labelFirst } from './data/advice.js';
 import { families, methods } from './data/methods.js';
 import { diagram } from './diagrams.js';
 import {
   actionPlan,
   BANDS,
+  baseline,
   COMPUTE_LABEL,
   checklist,
   citation,
@@ -16,9 +17,11 @@ import {
   getOption,
   getQuestion,
   journey,
+  labelTarget,
   linkTo,
   mainRisk,
   methodsParagraph,
+  nextLabels,
   optionsFor,
   rank,
   recommend,
@@ -124,9 +127,9 @@ function renderCard() {
     $('card').innerHTML = `<div class="done">
       <header><span>All ${total} questions answered</span>${reset}</header>
       <div class="bar"><i style="width:100%"></i></div>
-      <h2 id="question" tabindex="-1">Best fit: ${heading(best.method.name)}</h2>
-      <p>${escapeHtml(best.method.summary)}</p>
-      <button type="button" class="main" data-results>Explore the full recommendation${icon('down')}</button>
+      <h2 id="question" tabindex="-1">${best ? `Best fit: ${heading(best.method.name)}` : labelFirst.title}</h2>
+      <p>${escapeHtml(best ? best.method.summary : `${labelFirst.lead} ${labelFirst.why}`)}</p>
+      <button type="button" class="main" data-results>${best ? 'Explore the full recommendation' : 'See what to do first'}${icon('down')}</button>
       ${chosenList(path)}</div>`;
     return;
   }
@@ -274,7 +277,11 @@ function routeList(steps) {
       <div><small>${escapeHtml(s.question.name)}</small><button type="button" class="plain" data-open="${s.question.id}">${s.option ? escapeHtml(s.option.label) : 'Not sure'}</button></div>
       <div><small>${s.left} of ${methods.length} methods possible</small><div class="meter"><i style="width:${(s.left / methods.length) * 100}%"></i></div>
         ${count ? `<details><summary>Ruled out ${count}</summary><p>${escapeHtml(s.removed.map((m) => m.short ?? m.name).join(', '))}</p></details>` : '<p class="none">Ruled nothing out</p>'}</div>
-      <div><small>${lead}</small><button type="button" class="plain" data-method="${s.leader.id}">${escapeHtml(s.leader.name)}</button><p class="none">${s.points} points${level}</p></div></li>`;
+      ${
+        s.leader
+          ? `<div><small>${lead}</small><button type="button" class="plain" data-method="${s.leader.id}">${escapeHtml(s.leader.name)}</button><p class="none">${s.points} points${level}</p></div>`
+          : '<div><small>Nothing in front</small><p class="none">No method is left</p></div>'
+      }</li>`;
   })}</ol>`;
 }
 
@@ -284,22 +291,97 @@ function drawback(result) {
   return worst?.points < 0 ? sentence(worst.text) : '';
 }
 
-function renderResults() {
-  const host = $('results');
-  const { path } = walk(answers);
-  host.hidden = !path.length;
-  if (!path.length) {
-    host.innerHTML = '';
-    return;
-  }
+const flipList = (flips) =>
+  `<ul class="flips">${list(
+    flips,
+    (f) => `<li>
+          <small>${f.question.name}: ${escapeHtml(f.option.label)}</small>
+          <button type="button" data-method="${f.method.id}">${escapeHtml(f.method.name)}</button></li>`,
+  )}</ul>`;
 
-  const result = recommend(answers);
+const routeSection = () => `<div class="route"><div class="inner">
+      <h2>How your answers led here</h2>
+      <p class="intro">The method in front after each answer, and how many were still possible. Select an answer to revise it.</p>
+      ${routeList(journey(answers))}
+    </div></div>`;
+
+const beforeSection = () => `<div class="before"><div class="inner">
+      <h2>Before you start</h2>
+      <p class="intro">Key methodological, governance and reporting checks tailored to your answers.</p>
+      <ul class="todo">${list(checklist(answers), (c) => `<li>${escapeHtml(c.text)}${c.link ? anchor(c.link) : ''}</li>`)}</ul>
+    </div></div>`;
+
+/** The draft paragraph is left out when no method fits, because there is nothing to describe. */
+function recordSection(date) {
+  const paragraph = methodsParagraph(answers);
+  const warning = draftWarning(answers);
+  const draft = paragraph
+    ? `<div><h3>Draft methods paragraph</h3>
+          <p class="aside">A starting point for a methods section or grant application. Edit it before use.${warning ? ` <b>${escapeHtml(warning)}</b>` : ''}</p>
+          <blockquote id="paragraph">${escapeHtml(paragraph)}</blockquote></div>`
+    : '';
+  return `<div class="record"><div class="inner">
+      <h2>Keep a record</h2>
+      <div class="split">
+        ${draft}
+        <div><h3>For reviewers</h3>
+          <dl class="source">
+            <div><dt>Link to these answers</dt><dd><a href="${escapeHtml(linkTo(answers, site))}">${escapeHtml(linkTo(answers, site))}</a></dd></div>
+            <div><dt>Tool version</dt><dd>${VERSION}, used on ${date}</dd></div>
+            <div><dt>Suggested citation</dt><dd>${escapeHtml(citation(date))}</dd></div>
+          </dl></div>
+      </div>
+      <div class="keep">
+        <button type="button" class="main" data-copy="markdown">${icon('copy')}Copy summary as Markdown</button>
+        ${paragraph ? `<button type="button" class="plain" data-copy="paragraph">${icon('copy')}Copy methods paragraph</button>` : ''}
+        <button type="button" class="plain" data-copy="link">${icon('link')}Copy link to these answers</button>
+        <button type="button" class="plain" data-print>${icon('print')}Print or save as PDF</button>
+        <span id="copied" role="status"></span>
+      </div>
+      <details id="preview"><summary>Preview the Markdown summary</summary><pre id="markdown" tabindex="0"></pre></details>
+    </div></div>`;
+}
+
+/** Shown when every method is ruled out because nothing has been labelled yet. */
+function labelFirstPage(date) {
+  const target = nextLabels(answers);
+  const flips = whatWouldChange(answers);
+  return `
+    <div class="verdict"><div class="inner">
+      <p class="kind">${labelFirst.title}</p>
+      <h2>${labelFirst.lead.replace('.', '')}</h2>
+      <div class="plan">
+        <div><h3>${icon('baseline')}Baseline to beat</h3><p>${escapeHtml(baseline(answers))}</p></div>
+        <div><h3>${icon('steps')}First three steps</h3><ol class="steps">${list(labelFirst.steps, (s) => `<li>${escapeHtml(s)}</li>`)}</ol></div>
+        <div><h3>${icon('risk')}Main risk</h3><p>${escapeHtml(labelFirst.risk)}</p></div>
+      </div>
+      <p class="summary">${escapeHtml(labelFirst.why)}</p>
+      ${
+        target
+          ? `<div class="effort"><h3>What to aim for</h3><dl>
+        <div><dt>${icon('classify')}Labelling</dt><dd><b>${escapeHtml(target.effort.value)}</b><small>${escapeHtml(target.effort.note)}</small></dd></div>
+        <div><dt>${icon('family')}Method to plan for</dt><dd><button type="button" class="plain" data-method="${target.method.id}">${escapeHtml(target.method.name)}</button><small>${escapeHtml(labelTarget(target))}</small></dd></div>
+      </dl></div>`
+          : ''
+      }
+    </div></div>
+
+    <div class="others"><div class="inner">
+      <h2>What would make a method possible</h2>
+      <p class="intro">Single changes to your answers that would leave at least one method to use.</p>
+      ${flipList(flips)}
+    </div></div>
+
+    ${routeSection()}
+    ${beforeSection()}
+    ${recordSection(date)}`;
+}
+
+function methodPage(result, date) {
   const { best, alternatives } = result;
   const flips = whatWouldChange(answers);
-  const warning = draftWarning(answers);
-  const date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
-  host.innerHTML = `
+  return `
     <div class="verdict"><div class="inner">
       <p class="kind">${bandLabel(best)}</p>
       <h2>${heading(best.method.name)}</h2>
@@ -331,12 +413,7 @@ function renderResults() {
         <p class="intro">Single changes to your data, constraints or priorities that would place a different method at the top.</p>
         ${
           flips.length
-            ? `<ul class="flips">${list(
-                flips,
-                (f) => `<li>
-          <small>${f.question.name}: ${escapeHtml(f.option.label)}</small>
-          <button type="button" data-method="${f.method.id}">${escapeHtml(f.method.name)}</button></li>`,
-              )}</ul>`
+            ? flipList(flips)
             : '<p>No single change to your circumstances puts another method on top — your core goal and data structure decide this choice.</p>'
         }</div>
     </div></div>
@@ -346,40 +423,23 @@ function renderResults() {
       ${methodBody(best, { steps: false })}
     </div></div>
 
-    <div class="route"><div class="inner">
-      <h2>How your answers led here</h2>
-      <p class="intro">The method in front after each answer, and how many were still possible. Select an answer to revise it.</p>
-      ${routeList(journey(answers))}
-    </div></div>
+    ${routeSection()}
+    ${beforeSection()}
+    ${recordSection(date)}`;
+}
 
-    <div class="before"><div class="inner">
-      <h2>Before you start</h2>
-      <p class="intro">Key methodological, governance and reporting checks tailored to your answers.</p>
-      <ul class="todo">${list(checklist(answers), (c) => `<li>${escapeHtml(c.text)}${c.link ? anchor(c.link) : ''}</li>`)}</ul>
-    </div></div>
+function renderResults() {
+  const host = $('results');
+  const { path } = walk(answers);
+  host.hidden = !path.length;
+  if (!path.length) {
+    host.innerHTML = '';
+    return;
+  }
 
-    <div class="record"><div class="inner">
-      <h2>Keep a record</h2>
-      <div class="split">
-        <div><h3>Draft methods paragraph</h3>
-          <p class="aside">A starting point for a methods section or grant application. Edit it before use.${warning ? ` <b>${escapeHtml(warning)}</b>` : ''}</p>
-          <blockquote id="paragraph">${escapeHtml(methodsParagraph(answers))}</blockquote></div>
-        <div><h3>For reviewers</h3>
-          <dl class="source">
-            <div><dt>Link to these answers</dt><dd><a href="${escapeHtml(linkTo(answers, site))}">${escapeHtml(linkTo(answers, site))}</a></dd></div>
-            <div><dt>Tool version</dt><dd>${VERSION}, used on ${date}</dd></div>
-            <div><dt>Suggested citation</dt><dd>${escapeHtml(citation(date))}</dd></div>
-          </dl></div>
-      </div>
-      <div class="keep">
-        <button type="button" class="main" data-copy="markdown">${icon('copy')}Copy summary as Markdown</button>
-        <button type="button" class="plain" data-copy="paragraph">${icon('copy')}Copy methods paragraph</button>
-        <button type="button" class="plain" data-copy="link">${icon('link')}Copy link to these answers</button>
-        <button type="button" class="plain" data-print>${icon('print')}Print or save as PDF</button>
-        <span id="copied" role="status"></span>
-      </div>
-      <details id="preview"><summary>Preview the Markdown summary</summary><pre id="markdown" tabindex="0"></pre></details>
-    </div></div>`;
+  const result = recommend(answers);
+  const date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  host.innerHTML = result.best ? methodPage(result, date) : labelFirstPage(date);
   $('markdown').textContent = toMarkdown(answers, date, site);
 }
 
@@ -422,7 +482,9 @@ function renderStatus() {
   const viable = ranked.filter((r) => !r.ruledOut).length;
   $('status').innerHTML =
     answers.goal && next
-      ? `Leading so far: <button type="button" class="plain" data-results>${escapeHtml(ranked[0].method.name)}</button> <span class="count">(${viable} of ${methods.length} methods still in contention)</span>`
+      ? !viable
+        ? `${labelFirst.title}. <button type="button" class="plain" data-results>See what to do first</button>`
+        : `Leading so far: <button type="button" class="plain" data-results>${escapeHtml(ranked[0].method.name)}</button> <span class="count">(${viable} of ${methods.length} methods still in contention)</span>`
       : '';
 }
 

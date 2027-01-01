@@ -61,6 +61,19 @@ export const baselines = [
   ],
 ];
 
+/** Shown in place of a method when every method needs labels and there are none yet. */
+export const labelFirst = {
+  title: 'No method fits yet',
+  lead: 'Label some data first.',
+  why: 'Every method for this task learns from labelled examples, or needs a large unlabelled pool or an existing model to start from. You have none of these yet.',
+  steps: [
+    'Write a short labelling guide that defines each thing you are looking for, with examples of difficult cases.',
+    'Have two people label the same 50 items independently, compare their labels, and revise the guide where they disagree.',
+    'Label a first batch that covers every site, instrument and condition you plan to study, then come back and change your answer on the amount of data.',
+  ],
+  risk: 'Labels made before the guide is settled are inconsistent, and the time spent on them is lost.',
+};
+
 /** Every entry whose condition matches is shown. */
 export const checks = [
   [

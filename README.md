@@ -17,6 +17,8 @@ Answer up to ten questions about your research goal, data, and constraints. The 
 - **Side-by-side comparison** of the two or three leading methods
 - **Exportable record** with a draft methods paragraph, a link back to the answers, the tool version and a suggested citation, as Markdown or a printed page
 
+If you have no labelled data and every method needs some, the tool says so and explains how much to label first.
+
 It often recommends non-neural methods: small tabular datasets, single time series, and causal questions are usually better served by simpler statistical models.
 
 ## How it decides
