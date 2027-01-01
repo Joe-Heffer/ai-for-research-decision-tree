@@ -13,7 +13,10 @@ function checkCondition(condition, where) {
     for (const [question, allowed] of Object.entries(c)) {
       assert.ok(ids.has(question), `${where}: unknown question ${question}`);
       for (const option of allowed) {
-        assert.ok(option === undefined || ids.get(question).has(option), `${where}: unknown option ${question}=${option}`);
+        assert.ok(
+          option === undefined || ids.get(question).has(option),
+          `${where}: unknown option ${question}=${option}`,
+        );
       }
     }
   }
@@ -22,12 +25,21 @@ function checkCondition(condition, where) {
 const unique = (items, what) => assert.equal(new Set(items).size, items.length, `${what} must be unique`);
 
 test('questions are well formed', () => {
-  unique(questions.map((q) => q.id), 'question ids');
-  unique(questions.map((q) => q.key), 'question keys');
+  unique(
+    questions.map((q) => q.id),
+    'question ids',
+  );
+  unique(
+    questions.map((q) => q.key),
+    'question keys',
+  );
   for (const q of questions) {
     assert.match(q.key, /^[a-z]$/);
     assert.ok(typeof q.help === 'string' ? q.help : q.help?.default, `${q.id} help`);
-    unique(q.options.map((o) => o.code), `codes in ${q.id}`);
+    unique(
+      q.options.map((o) => o.code),
+      `codes in ${q.id}`,
+    );
     checkCondition(q.when, q.id);
     for (const o of q.options) {
       assert.match(o.code, /^[a-y0-9]$/, `${q.id}.${o.id} code`);
@@ -38,18 +50,25 @@ test('questions are well formed', () => {
 });
 
 test('methods are well formed', () => {
-  unique(methods.map((m) => m.id), 'method ids');
+  unique(
+    methods.map((m) => m.id),
+    'method ids',
+  );
   for (const f of families) assert.ok(f.description, `${f.id} family description`);
   const goals = ids.get('goal');
   const data = ids.get('data');
   for (const m of methods) {
-    assert.ok(families.some((f) => f.id === m.family), `${m.id} family`);
+    assert.ok(
+      families.some((f) => f.id === m.family),
+      `${m.id} family`,
+    );
     assert.ok(['laptop', 'gpu', 'cluster'].includes(m.compute), `${m.id} compute`);
     assert.ok(['none', 'code', 'deep'].includes(m.skills), `${m.id} skills`);
     assert.ok(['open', 'partial', 'opaque'].includes(m.transparency), `${m.id} transparency`);
     assert.ok(['native', 'addon', 'poor'].includes(m.uncertainty), `${m.id} uncertainty`);
     for (const g of Object.keys(m.goals)) assert.ok(goals.has(g), `${m.id} goal ${g}`);
-    for (const d of Object.keys({ ...m.data, ...m.dataNotes })) assert.ok(data.has(d) && d in m.data, `${m.id} data ${d}`);
+    for (const d of Object.keys({ ...m.data, ...m.dataNotes }))
+      assert.ok(data.has(d) && d in m.data, `${m.id} data ${d}`);
     for (const [c, points, why] of m.rules) {
       checkCondition(c, m.id);
       assert.ok(Number.isInteger(points) && why, `${m.id} rule`);
@@ -87,7 +106,10 @@ function* starts() {
   const early = ['goal', 'loctask', 'texttask', 'claim', 'simtask', 'acttask', 'data'];
   function* visit(answers) {
     const { next } = walk(answers);
-    if (!next || !early.includes(next.id)) { yield answers; return; }
+    if (!next || !early.includes(next.id)) {
+      yield answers;
+      return;
+    }
     for (const o of optionsFor(next, answers)) yield* visit({ ...answers, [next.id]: o.id });
   }
   yield* visit({});
@@ -135,7 +157,11 @@ test('every method comes first for somebody', () => {
   }
   const never = methods.map((m) => m.id).filter((id) => !winners.has(id));
   /* A plain feed-forward network is rarely the best first choice, and the tool should say so. */
-  assert.deepEqual(never, ['mlp'].filter((id) => never.includes(id)), 'methods that never win');
+  assert.deepEqual(
+    never,
+    ['mlp'].filter((id) => never.includes(id)),
+    'methods that never win',
+  );
 });
 
 test('text shown to people uses typographic quotation marks', () => {
