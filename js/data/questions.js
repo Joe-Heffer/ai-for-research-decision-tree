@@ -20,7 +20,8 @@
  * An array of conditions matches when any one of them does.
  */
 
-const LABELLED = ['classify', 'regress', 'locate'];
+/** The goals that learn from labelled examples. */
+export const LABELLED = ['classify', 'regress', 'locate'];
 
 export const questions = [
   {
