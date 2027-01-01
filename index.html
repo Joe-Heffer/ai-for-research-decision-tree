@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI method finder</title>
-<meta name="description" content="Answer a few questions about your research to find a suitable AI or neural network method, with the reasons for and against.">
+<meta name="description" content="Answer up to ten questions about your research to compare 32 AI and statistical methods, understand how each works, and see the trade-offs.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312382c'/%3E%3Cg fill='%23ff9db5'%3E%3Ccircle cx='16' cy='9' r='5'/%3E%3Ccircle cx='22.7' cy='13.8' r='5'/%3E%3Ccircle cx='20.1' cy='21.7' r='5'/%3E%3Ccircle cx='11.9' cy='21.7' r='5'/%3E%3Ccircle cx='9.3' cy='13.8' r='5'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='3.4' fill='%2312382c'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -13,7 +13,7 @@
   <section class="grove" aria-label="Questions and method tree">
     <div class="ask">
       <h1>Which AI method fits your research?</h1>
-      <p class="lede">Answer up to ten questions. Methods that cannot do the job drop off the tree, and the ones that suit it come into flower.</p>
+      <p class="lede">Answer up to ten questions about your goal, data and constraints. Unsuitable methods drop back to bare twigs, while strong candidates come into flower — select any branch to see how it works.</p>
       <div id="card" class="card"></div>
       <p id="status" class="status" role="status"></p>
     </div>
@@ -29,7 +29,7 @@
   <section class="examples" aria-labelledby="examples-title">
     <div class="inner">
       <h2 id="examples-title">Worked examples</h2>
-      <p>These projects are invented. Open one to see its answers, then change them to match yours.</p>
+      <p>Explore eight illustrative research scenarios. Open any example to inspect its reasoning, read the takeaway, and adjust the answers to match your own project.</p>
       <ul id="examples"></ul>
     </div>
   </section>
@@ -38,9 +38,25 @@
     <div class="inner">
       <h2 id="about-title">How the scoring works</h2>
       <div class="columns">
-        <p>Every method that can do the job starts at 50 points. Your answers add points or take them away, and each change is listed with its reason. From 58 points a method is workable, and from 78 it is a strong fit. Methods that cannot produce your output or take your data are ruled out. When two methods tie, the simpler one comes first.</p>
-        <p>The points are expert judgement, informed by the papers listed under each method. Nobody has measured them. Use the result to start a conversation with a statistician or research software engineer, and let a fair comparison on your own data decide.</p>
-        <p>Your answers stay in this browser. The page sends nothing to a server, and it uses no AI to reach its recommendation.</p>
+        <p>Every eligible method begins at 50 points. Your answers add or subtract points, with each adjustment linked to a plain-English reason. From 58 points a method is workable, and from 78 it is a strong fit. Methods incompatible with your goal, data or constraints are ruled out. Ties go to the simpler option.</p>
+        <p>The weights reflect expert judgement informed by the papers cited under each method, not empirical benchmarks across every field. Use the recommendation to structure a conversation with a statistician or research software engineer — then let a fair test on your own data decide.</p>
+        <p>Everything runs locally in your browser. Your answers are stored only on this device and in the page address; no data leaves your computer, and no AI model is called to produce the recommendation.</p>
+      </div>
+      <div class="guides">
+        <details class="guide">
+          <summary>Guide to the seven method families</summary>
+          <dl id="families-guide" class="guide-list"></dl>
+        </details>
+        <details class="guide">
+          <summary>Five habits of reliable research AI</summary>
+          <ol class="habits">
+            <li><strong>Start with a simple baseline.</strong> A more complex model earns its place only when it clearly outperforms an established, inexpensive benchmark on identical held-out data.</li>
+            <li><strong>Prevent data leakage early.</strong> Split by person, site, specimen or time period — never at random across repeated measurements or overlapping windows — and lock the final test set away until the end.</li>
+            <li><strong>Count independent units, not rows.</strong> A thousand readings from ten patients still represent only ten independent examples, which limits how complex a model can safely be.</li>
+            <li><strong>Match interpretability to your claim.</strong> Post-hoc explanations added to opaque models are approximations. If your conclusion depends on why a prediction occurred, choose a model you can inspect directly.</li>
+            <li><strong>Validate uncertainty and subgroups.</strong> Check whether predictive intervals cover reality, measure error rates separately across affected groups, and document the range of conditions your model saw during training.</li>
+          </ol>
+        </details>
       </div>
     </div>
   </section>

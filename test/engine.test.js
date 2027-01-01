@@ -5,6 +5,7 @@ import {
 } from '../js/engine.js';
 import { readFile } from 'node:fs/promises';
 import { examples } from '../js/data/advice.js';
+import { methods } from '../js/data/methods.js';
 
 const top = (answers) => rank(answers)[0].method.id;
 const find = (answers, id) => rank(answers).find((r) => r.method.id === id);
@@ -131,7 +132,10 @@ test('sensitive data brings up governance advice', () => {
 
 test('the summary records the answers and the recommendation', () => {
   const text = toMarkdown(examples[1].answers, '1 January 2027');
+  const glm = methods.find((m) => m.id === 'glm');
   assert.match(text, /## Recommended: Regression models/);
+  assert.ok(text.includes(glm.how));
+  assert.match(text, /### When to look elsewhere/);
   assert.match(text, /\* \*\*Cost of errors:\*\* Someone could be harmed/);
   assert.ok(text.includes(baseline(examples[1].answers)));
   assert.doesNotMatch(text, /undefined|null|provisional/);
