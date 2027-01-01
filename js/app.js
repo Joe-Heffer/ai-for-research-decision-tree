@@ -21,6 +21,7 @@ import {
   whatWouldChange,
   wording,
 } from './engine.js';
+import { icon } from './icons.js';
 import { drawTree } from './tree.js';
 
 const STORE = 'ai-method-finder';
@@ -103,7 +104,9 @@ function renderCard() {
   const { path, next } = walk(answers);
   const question = editing ? getQuestion(editing) : next;
   const total = path.length + remaining(answers);
-  const reset = path.length ? '<button type="button" class="plain" data-reset>Start again</button>' : '';
+  const reset = path.length
+    ? `<button type="button" class="plain" data-reset>${icon('restart')}Start again</button>`
+    : '';
 
   if (!question) {
     const { best } = recommend(answers);
@@ -112,7 +115,7 @@ function renderCard() {
       <div class="bar"><i style="width:100%"></i></div>
       <h2 id="question" tabindex="-1">Best fit: ${heading(best.method.name)}</h2>
       <p>${escapeHtml(best.method.summary)}</p>
-      <button type="button" class="main" data-results>Explore the full recommendation</button>
+      <button type="button" class="main" data-results>Explore the full recommendation${icon('down')}</button>
       ${chosenList(path)}</div>`;
     return;
   }
@@ -123,14 +126,14 @@ function renderCard() {
   const before = Object.fromEntries(path.slice(0, position).map((q) => [q.id, answers[q.id]]));
   $('card').innerHTML = `
     <header><span>Question ${position + 1} of ${question.id === 'goal' && !path.length ? 'up to 10' : total}</span>
-      ${position > 0 ? '<button type="button" class="plain" data-back>Back</button>' : ''}${reset}</header>
+      ${position > 0 ? `<button type="button" class="plain" data-back>${icon('back')}Back</button>` : ''}${reset}</header>
     <div class="bar"><i style="width:${(position / total) * 100}%"></i></div>
     <h2 id="question" tabindex="-1">${escapeHtml(wording(question.text, answers))}</h2>
     ${help ? `<p>${escapeHtml(help)}</p>` : ''}
     <ul class="options">${list(
       optionsFor(question, before),
       (o) => `
-      <li><button type="button" data-question="${question.id}" data-option="${o.id}"${editing ? ` aria-pressed="${answers[question.id] === o.id}"` : ''}><b>${escapeHtml(o.label)}</b>${o.hint ? `<small>${escapeHtml(o.hint)}</small>` : ''}</button></li>`,
+      <li><button type="button" data-question="${question.id}" data-option="${o.id}"${editing ? ` aria-pressed="${answers[question.id] === o.id}"` : ''}>${question.id === 'goal' ? icon(o.id) : ''}<span><b>${escapeHtml(o.label)}</b>${o.hint ? `<small>${escapeHtml(o.hint)}</small>` : ''}</span></button></li>`,
     )}</ul>
     ${question.id === 'goal' ? '' : `<button type="button" class="plain" data-question="${question.id}" data-option="">Not sure — skip this question</button>`}
     ${chosenList(path, editing)}`;
@@ -140,20 +143,22 @@ function renderCard() {
 
 const signed = (n) => (n > 0 ? `+${n}` : `−${Math.abs(n)}`);
 const anchor = ([label, url]) =>
-  url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(label)}</a>` : escapeHtml(label);
+  url
+    ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(label)}${icon('external')}</a>`
+    : escapeHtml(label);
 const bandLabel = (result) => (result.ruledOut ? 'Ruled out' : BANDS.find((b) => b.id === result.band).label);
 
 function methodProfile(method) {
   const family = families.find((f) => f.id === method.family);
   const items = [
-    ['Family', family.name],
-    ['Computing', COMPUTE_LABEL[method.compute]],
-    ['Skill needed', SKILLS_LABEL[method.skills]],
-    ['Interpretability', TRANSPARENCY_LABEL[method.transparency]],
-    ['Uncertainty', UNCERTAINTY_LABEL[method.uncertainty]],
+    ['family', 'Family', family.name],
+    ['compute', 'Computing', COMPUTE_LABEL[method.compute]],
+    ['skill', 'Skill needed', SKILLS_LABEL[method.skills]],
+    ['interpret', 'Interpretability', TRANSPARENCY_LABEL[method.transparency]],
+    ['uncertainty', 'Uncertainty', UNCERTAINTY_LABEL[method.uncertainty]],
   ];
-  if (method.hosted) items.push(['Data handling', 'Often uses external APIs']);
-  return `<dl class="traits">${list(items, ([term, value]) => `<div><dt>${term}</dt><dd>${escapeHtml(value)}</dd></div>`)}</dl>`;
+  if (method.hosted) items.push(['data', 'Data handling', 'Often uses external APIs']);
+  return `<dl class="traits">${list(items, ([name, term, value]) => `<div><dt>${icon(name)}${term}</dt><dd>${escapeHtml(value)}</dd></div>`)}</dl>`;
 }
 
 function pointsList(reasons, kind) {
@@ -172,13 +177,13 @@ function methodBody(result, extra = '') {
     ruledOut || !reasons.length
       ? ''
       : `
-    <div><h3>In its favour</h3>${pointsList(reasons, 'up')}</div>
-    <div><h3>Against it</h3>${pointsList(reasons, 'down')}<h3>When to look elsewhere</h3><p>${escapeHtml(method.avoid)}</p></div>`;
+    <div><h3>${icon('favour')}In its favour</h3>${pointsList(reasons, 'up')}</div>
+    <div><h3>${icon('against')}Against it</h3>${pointsList(reasons, 'down')}<h3>${icon('elsewhere')}When to look elsewhere</h3><p>${escapeHtml(method.avoid)}</p></div>`;
   return `<div class="columns">${scored}
-    <div><h3>First steps</h3><ol class="steps">${list(method.steps, (s) => `<li>${escapeHtml(s)}</li>`)}</ol>
-      ${scored ? '' : `<h3>When to look elsewhere</h3><p>${escapeHtml(method.avoid)}</p>`}${extra}</div>
-    <div><h3>Software</h3><ul class="links">${list(toolsFor(method, answers), (t) => `<li>${anchor(t)}</li>`)}</ul>
-      <h3>Reading</h3><ul class="links">${list(method.reading, (r) => `<li>${anchor(r)}</li>`)}</ul></div>
+    <div><h3>${icon('steps')}First steps</h3><ol class="steps">${list(method.steps, (s) => `<li>${escapeHtml(s)}</li>`)}</ol>
+      ${scored ? '' : `<h3>${icon('elsewhere')}When to look elsewhere</h3><p>${escapeHtml(method.avoid)}</p>`}${extra}</div>
+    <div><h3>${icon('software')}Software</h3><ul class="links">${list(toolsFor(method, answers), (t) => `<li>${anchor(t)}</li>`)}</ul>
+      <h3>${icon('reading')}Reading</h3><ul class="links">${list(method.reading, (r) => `<li>${anchor(r)}</li>`)}</ul></div>
   </div>`;
 }
 
@@ -249,7 +254,7 @@ function renderResults() {
       </div>
       ${methodProfile(best.method)}
       ${verdictNotes(result, remaining(answers))}
-      ${methodBody(best, base ? `<h3>Baseline to beat</h3><p>${escapeHtml(base)}</p><p class="base-note">A complex model earns its place only when it clearly outperforms this baseline on the same held-out test.</p>` : '')}
+      ${methodBody(best, base ? `<h3>${icon('baseline')}Baseline to beat</h3><p>${escapeHtml(base)}</p><p class="base-note">A complex model earns its place only when it clearly outperforms this baseline on the same held-out test.</p>` : '')}
     </div></div>
 
     <div class="route"><div class="inner">
@@ -288,8 +293,8 @@ function renderResults() {
       <p class="intro">Key methodological, governance and reporting checks tailored to your answers.</p>
       <ul class="todo">${list(checklist(answers), (c) => `<li>${escapeHtml(c.text)}${c.link ? anchor(c.link) : ''}</li>`)}</ul>
       <div class="keep">
-        <button type="button" class="main" data-copy="summary">Copy summary as Markdown</button>
-        ${window.top === window.self ? '<button type="button" class="plain" data-copy="link">Copy link to these answers</button>' : ''}
+        <button type="button" class="main" data-copy="summary">${icon('copy')}Copy summary as Markdown</button>
+        ${window.top === window.self ? `<button type="button" class="plain" data-copy="link">${icon('link')}Copy link to these answers</button>` : ''}
         <span id="copied" role="status"></span>
       </div>
       <details id="preview"><summary>Preview the Markdown summary</summary><pre id="markdown" tabindex="0"></pre></details>
@@ -345,7 +350,7 @@ function showMethod(id) {
   const family = families.find((f) => f.id === method.family);
   const kind = !answers.goal ? family.name : ruledOut ? 'Ruled out' : `${bandLabel(result)}, ${result.points} points`;
   $('detail').innerHTML = `
-    <button type="button" class="plain close" data-close>Close</button>
+    <button type="button" class="plain close" data-close>${icon('close')}Close</button>
     <p class="kind">${kind}</p>
     <h2 id="detail-title">${heading(method.name)}</h2>
     <p class="summary">${escapeHtml(method.summary)}</p>

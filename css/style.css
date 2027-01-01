@@ -101,6 +101,18 @@ button {
 .whole {
   display: inline-block;
 }
+.icon {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  vertical-align: -0.2em;
+}
+:is(h3, dt, button) > .icon {
+  margin-inline-end: 0.4em;
+}
+a > .icon {
+  margin-inline-start: 0.3em;
+}
 
 .grove,
 .results > *,
@@ -221,6 +233,19 @@ h1 {
   background: var(--rose);
   color: var(--on-rose);
 }
+.options button:has(.icon) {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+}
+.options .icon {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  color: var(--rose);
+}
+.options button[aria-pressed="true"] .icon {
+  color: inherit;
+}
 .options b {
   display: block;
   font-weight: 650;
@@ -247,6 +272,9 @@ h1 {
   min-height: 48px;
   padding: 8px 20px;
   font-weight: 650;
+}
+.main > .icon:last-child {
+  margin: 0 0 0 0.4em;
 }
 .main:hover {
   filter: brightness(1.1);
