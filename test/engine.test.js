@@ -273,7 +273,8 @@ test('a correction link names the method and nothing else', () => {
   const url = new URL(correctionUrl({ id: 'glm', name: 'Regression models' }));
   assert.equal(url.pathname, '/Joe-Heffer/ai-for-research-decision-tree/issues/new');
   assert.equal(url.searchParams.get('title'), 'Correction: Regression models');
-  assert.match(url.searchParams.get('body'), /`glm`/);
+  assert.equal(url.searchParams.get('template'), 'guidance.yml');
+  assert.match(url.searchParams.get('concern'), /`glm`/);
 });
 
 const noLabels = { goal: 'classify', data: 'table', size: 'none', compute: 'laptop', skills: 'none' };

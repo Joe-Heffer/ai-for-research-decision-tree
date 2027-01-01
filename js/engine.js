@@ -349,8 +349,9 @@ export function reviewNote({ reviewed }) {
 /** A new GitHub issue about one method. It carries nothing about the reader’s answers. */
 export function correctionUrl({ id, name }) {
   const query = new URLSearchParams({
+    template: 'guidance.yml',
     title: `Correction: ${name}`,
-    body: `Method: ${name} (\`${id}\`)\n\nWhat is wrong or out of date?\n\n\nSource or evidence:\n`,
+    concern: `Method: ${name} (\`${id}\`)\n\n`,
   });
   return `https://github.com/Joe-Heffer/ai-for-research-decision-tree/issues/new?${query}`;
 }

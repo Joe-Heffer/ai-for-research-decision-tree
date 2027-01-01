@@ -116,7 +116,6 @@ a > .icon {
 
 .grove,
 .results > *,
-.examples,
 .about {
   padding-inline: max(4vw, 16px);
 }
@@ -198,9 +197,18 @@ h1 {
 .card h2:focus {
   outline: none;
 }
-.card h2 + p {
+.tip,
+.help {
   margin-top: 8px;
   font-size: 15px;
+}
+.tip {
+  border-inline-start: 4px solid var(--rose);
+  padding-inline-start: 10px;
+  font-weight: 600;
+}
+.hint-toggle {
+  display: none;
 }
 .options {
   list-style: none;
@@ -338,6 +346,9 @@ h1 {
   display: flex;
   flex-direction: column;
   position: relative;
+}
+.show-tree {
+  display: none;
 }
 .skip {
   position: absolute;
@@ -572,7 +583,6 @@ h3:not(:first-child) {
 }
 .others h2,
 .before h2,
-.examples h2,
 .about h2 {
   font-size: clamp(25px, 2.8vw, 34px);
   margin-bottom: 10px;
@@ -954,26 +964,42 @@ pre {
 
 /* ---------- Examples and notes ---------- */
 .examples {
-  padding-block: clamp(32px, 4vw, 60px);
+  margin: -8px 0 16px;
+}
+.examples > summary {
+  width: fit-content;
+  color: var(--blossom);
+  font-weight: 650;
+}
+.examples p {
+  font-size: 15px;
+  color: #d5e8db;
 }
 .examples ul {
   list-style: none;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  column-gap: 56px;
-  margin-top: 16px;
+  margin-top: 10px;
+  padding-inline: 16px;
+  border-radius: 14px;
+  background: var(--petal);
+  color: var(--petal-ink);
+}
+.examples :focus-visible {
+  outline-color: var(--blossom);
+}
+.examples ul :focus-visible {
+  outline-color: var(--rose);
+}
+.examples li + li {
+  border-top: 1px solid color-mix(in srgb, var(--petal-ink) 20%, transparent);
 }
 .examples li button {
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 16px;
-  align-items: baseline;
+  gap: 2px;
   text-align: start;
   background: none;
   border: 0;
-  border-top: 1px solid var(--line);
-  padding: 14px 0;
+  padding: 12px 0;
 }
 .examples li button:hover b {
   text-decoration: underline;
@@ -984,24 +1010,11 @@ pre {
 }
 .examples li span {
   color: var(--rose);
-  text-align: end;
   font-size: 14.5px;
 }
 .examples li small.takeaway {
-  grid-column: 1 / -1;
-  color: var(--soft);
   font-size: 14.5px;
   line-height: 1.45;
-  margin-top: 2px;
-  max-width: 62ch;
-}
-@media (max-width: 560px) {
-  .examples li button {
-    grid-template-columns: 1fr;
-  }
-  .examples li span {
-    text-align: start;
-  }
 }
 .about {
   background: var(--forest);
@@ -1174,6 +1187,57 @@ dialog .close {
 }
 dialog .columns {
   margin-top: 22px;
+}
+
+/* ---------- Hard terms ---------- */
+.term {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.def {
+  font-weight: 400;
+  font-style: italic;
+}
+
+/* ---------- Folded sections ---------- */
+details.fold {
+  margin-top: 0;
+}
+@media (min-width: 620px) {
+  details.fold > summary {
+    display: none;
+  }
+}
+@media (max-width: 619px) {
+  .fold-title {
+    /* The summary already names the section. */
+    display: none;
+  }
+  details.fold > summary {
+    font-weight: 650;
+  }
+  .hint-toggle {
+    display: inline-block;
+  }
+  .options:not(.hints) small {
+    display: none;
+  }
+  .show-tree {
+    display: block;
+    order: -2;
+    align-self: start;
+    margin-bottom: 16px;
+    color: var(--blossom);
+    font-weight: 650;
+  }
+  .canopy:not(.shown) > :not(.show-tree) {
+    display: none;
+  }
 }
 
 .skills-help {
