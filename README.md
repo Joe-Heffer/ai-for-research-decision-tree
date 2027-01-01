@@ -38,8 +38,10 @@ Requires Node.js 22 or later. Development uses [Biome](https://biomejs.dev/) and
 
 ```sh
 npm ci
+npx playwright install chromium   # once, for the accessibility scan
 npm test          # run data, diagram, coverage, and scenario tests
 npm run check     # lint and test
+npm run a11y      # axe-core accessibility scan in Chromium
 npm run format    # apply formatting and safe fixes
 ```
 
@@ -58,7 +60,7 @@ Content is separated from the application logic:
 
 ### Deployment
 
-Pushing to `main` lints, runs tests, and deploys the site to GitHub Pages via `.github/workflows/pages.yml`.
+Pushing to `main` lints, runs tests, checks accessibility, and deploys the site to GitHub Pages via `.github/workflows/pages.yml`.
 
 ## Privacy
 

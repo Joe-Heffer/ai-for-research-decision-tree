@@ -8,12 +8,15 @@
   "scripts": {
     "start": "python3 -m http.server 8000",
     "test": "node --test",
+    "a11y": "node a11y/check.js",
     "lint": "biome check --error-on-warnings",
     "format": "biome check --write",
     "check": "npm run lint && npm test"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.12"
+    "@axe-core/playwright": "4.14.1",
+    "@biomejs/biome": "2.6.12",
+    "playwright": "1.63.0"
   },
   "engines": {
     "node": ">=22"
