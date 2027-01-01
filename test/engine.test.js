@@ -7,12 +7,14 @@ import {
   BANDS,
   baseline,
   checklist,
+  correctionUrl,
   decode,
   encode,
   journey,
   rank,
   recommend,
   remaining,
+  reviewNote,
   toMarkdown,
   walk,
   whatWouldChange,
@@ -256,4 +258,19 @@ test('the journey replays the answers and ends at the recommendation', () => {
     }
   }
   assert.equal(journey({ goal: 'classify', data: null })[1].option, null);
+});
+
+test('review notes never imply a review that was not recorded', () => {
+  assert.equal(reviewNote({}), 'Not yet reviewed.');
+  assert.equal(
+    reviewNote({ reviewed: { date: '2026-03-05', by: 'A. Reviewer' } }),
+    'Last reviewed on 5 March 2026 by A. Reviewer.',
+  );
+});
+
+test('a correction link names the method and nothing else', () => {
+  const url = new URL(correctionUrl({ id: 'glm', name: 'Regression models' }));
+  assert.equal(url.pathname, '/Joe-Heffer/ai-for-research-decision-tree/issues/new');
+  assert.equal(url.searchParams.get('title'), 'Correction: Regression models');
+  assert.match(url.searchParams.get('body'), /`glm`/);
 });

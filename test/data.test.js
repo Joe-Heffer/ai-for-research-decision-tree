@@ -175,3 +175,12 @@ test('text shown to people uses typographic quotation marks', () => {
   look([baselines, checks, examples], 'advice');
   for (const [id, d] of Object.entries(diagrams)) look(d.caption, `diagram ${id}`);
 });
+
+test('recorded reviews name a reviewer and a past date', () => {
+  for (const { id, reviewed } of methods) {
+    if (!reviewed) continue;
+    assert.match(reviewed.date, /^\d{4}-\d{2}-\d{2}$/, `${id} review date`);
+    assert.ok(new Date(reviewed.date) <= new Date(), `${id} review date is in the future`);
+    assert.ok(reviewed.by?.trim(), `${id} reviewer`);
+  }
+});

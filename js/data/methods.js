@@ -23,6 +23,8 @@
  * transparency   'open' (readable), 'partial' or 'opaque'.
  * uncertainty    'native', 'addon' (needs an extra step) or 'poor'.
  * hosted         true when the common way to run it sends data to an outside service.
+ * reviewed       Optional { date: 'YYYY-MM-DD', by: 'Name' }. Add it only when that person has
+ *                checked the description, rules, software and reading. Leave it out otherwise.
  */
 
 export const families = [

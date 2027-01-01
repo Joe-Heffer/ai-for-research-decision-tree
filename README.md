@@ -58,6 +58,16 @@ Content is separated from the application logic:
 | `js/engine.js` | Scoring, ranking, shared links, and Markdown export |
 | `js/tree.js` / `js/app.js` | Tree visualisation and page UI |
 
+### Recording a review
+
+Each method shows when it was last reviewed and by whom, or that it has not been reviewed. After checking a method’s description, scoring rules, software and reading, add this to its entry in `js/data/methods.js`:
+
+```js
+reviewed: { date: 'YYYY-MM-DD', by: 'Your name' },
+```
+
+Readers can report errors with the “Suggest a correction” link under each method, which opens a pre-filled GitHub issue.
+
 ### Deployment
 
 Pushing to `main` lints, runs tests, checks accessibility, and deploys the site to GitHub Pages via `.github/workflows/pages.yml`.
