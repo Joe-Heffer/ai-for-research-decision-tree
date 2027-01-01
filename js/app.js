@@ -5,6 +5,7 @@ import {
   BANDS,
   baseline,
   checklist,
+  correctionUrl,
   decode,
   encode,
   getMethod,
@@ -15,6 +16,7 @@ import {
   rank,
   recommend,
   remaining,
+  reviewNote,
   skillsHelp,
   toMarkdown,
   toolsFor,
@@ -199,7 +201,8 @@ function methodBody(result, extra = '') {
       ${scored ? '' : `<h3>${icon('elsewhere')}When to look elsewhere</h3><p>${prose(method.avoid)}</p>`}${extra}</div>
     <div><h3>${icon('software')}Software</h3><ul class="links">${list(toolsFor(method, answers), (t) => `<li>${anchor(t)}</li>`)}</ul>
       ${fold(`Reading (${method.reading.length})`, `<h3 class="fold-title">${icon('reading')}Reading</h3><ul class="links">${list(method.reading, (r) => `<li>${anchor(r)}</li>`)}</ul>`)}</div>
-  </div>`;
+  </div>
+  <p class="review">${escapeHtml(reviewNote(method))} Scores are expert judgement and have not been empirically validated. ${anchor(['Suggest a correction', correctionUrl(method)])}</p>`;
 }
 
 function skillsBlock(method) {
