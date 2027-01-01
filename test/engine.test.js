@@ -7,10 +7,17 @@ import {
   BANDS,
   baseline,
   checklist,
+  citation,
+  compareMethods,
   correctionUrl,
   decode,
+  draftWarning,
+  effortFor,
   encode,
+  getMethod,
   journey,
+  linkTo,
+  methodsParagraph,
   rank,
   recommend,
   remaining,
@@ -20,6 +27,7 @@ import {
   walk,
   whatWouldChange,
 } from '../js/engine.js';
+import { VERSION } from '../js/version.js';
 
 const top = (answers) => rank(answers)[0].method.id;
 const find = (answers, id) => rank(answers).find((r) => r.method.id === id);
@@ -259,6 +267,116 @@ test('the journey replays the answers and ends at the recommendation', () => {
     }
   }
   assert.equal(journey({ goal: 'classify', data: null })[1].option, null);
+});
+
+test('the version matches package.json', async () => {
+  const text = await readFile(new URL('../package.json', import.meta.url), 'utf8');
+  assert.equal(VERSION, JSON.parse(text).version);
+});
+
+test('the summary can be checked by somebody else', () => {
+  const { answers } = examples[1];
+  const text = toMarkdown(answers, '1 January 2027', 'https://example.org/tool/');
+  assert.ok(text.includes(`<https://example.org/tool/#${encode(answers)}>`));
+  assert.deepEqual(decode(new URL(linkTo(answers)).hash), walk(answers).answers);
+  assert.ok(text.includes(`version ${VERSION}`));
+  assert.ok(text.includes(citation('1 January 2027')));
+  assert.ok(text.includes(methodsParagraph(answers)));
+  assert.ok(text.indexOf('### Baseline to beat') < text.indexOf('## Why this method'), 'the plan comes first');
+});
+
+test('the draft paragraph speaks for the project and warns when it is not ready', () => {
+  for (const { answers } of examples) {
+    const text = methodsParagraph(answers);
+    assert.doesNotMatch(text, /\byou(r|rs)?\b|undefined|null|\.\./i);
+    assert.equal(draftWarning(answers), null);
+  }
+  assert.match(draftWarning({ goal: 'classify' }), /unanswered/);
+});
+
+test('compares the leading method with its closest alternatives', () => {
+  for (const { answers, expect } of examples) {
+    const { results, rows } = compareMethods(answers);
+    assert.equal(results[0].method.id, expect);
+    assert.ok(results.length <= 3);
+    for (const row of rows) {
+      assert.equal(row.cells.length, results.length);
+      assert.ok(row.cells.every(Boolean), row.name);
+    }
+  }
+});
+
+test('effort reflects the labels, skills and data rules in the answers', () => {
+  const cnn = getMethod('cnn');
+  const images = { goal: 'classify', data: 'image' };
+  assert.equal(effortFor(cnn, { ...images, size: 'none' }).labelling.value, '5,000 to 50,000 more items');
+  assert.equal(effortFor(cnn, { ...images, size: 'thousands' }).labelling.value, '4,000 to 49,000 more items');
+  assert.equal(effortFor(cnn, { ...images, size: 'many' }).labelling.value, 'No more needed');
+  assert.equal(effortFor(getMethod('glm'), { goal: 'classify', data: 'table' }).labelling.value, 'None by hand');
+
+  assert.equal(effortFor(cnn, { ...images, skills: 'deep' }).staff.value, '6 to 16 weeks full-time');
+  assert.equal(effortFor(cnn, { ...images, skills: 'none' }).staff.value, '6 to 32 weeks full-time');
+  assert.match(effortFor(cnn, { ...images, compute: 'laptop' }).compute.note, /more computing than you said/);
+
+  const llm = (privacy) => effortFor(getMethod('llm'), { goal: 'extract', data: 'text', privacy }).compute.value;
+  assert.match(llm('open'), /Pay per use/);
+  assert.doesNotMatch(llm('restricted'), /Pay per use/);
+});
+
+test('asks for labels first when every method needs them', () => {
+  const answers = { goal: 'locate', loctask: 'outline', data: 'series', size: 'none', unlabelled: 'no' };
+  const { best, labelFirst } = recommend(answers);
+  assert.equal(best, undefined);
+  assert.equal(labelFirst.method.id, 'unet');
+  assert.equal(labelFirst.option.id, 'hundreds');
+  assert.equal(labelFirst.weak, false);
+  assert.equal(methodsParagraph(answers), null);
+  assert.equal(journey(answers).at(-1).leader, null);
+  assert.ok(whatWouldChange(answers).some((c) => c.question.id === 'size'));
+  const text = toMarkdown(answers, '1 January 2027');
+  assert.match(text, /No method fits yet/);
+  assert.ok(text.includes(encode(answers)));
+  assert.doesNotMatch(text, /undefined|null|Draft methods/);
+
+  const limited = { ...answers, loctask: 'count', stakes: 'low', privacy: 'open', compute: 'laptop', skills: 'none' };
+  assert.equal(recommend(limited).labelFirst.weak, true);
+  assert.match(toMarkdown(limited, '1 January 2027'), /still be a poor fit/);
+});
+
+test('only missing labels can rule every method out, and there is always a way forward', () => {
+  /* These are the questions that methods use to rule themselves out. */
+  const decisive = [
+    'goal',
+    'loctask',
+    'texttask',
+    'claim',
+    'simtask',
+    'acttask',
+    'data',
+    'size',
+    'pretrained',
+    'unlabelled',
+    'physics',
+  ];
+  for (const m of methods)
+    for (const [c] of m.never ?? [])
+      for (const key of [c].flat().flatMap(Object.keys)) assert.ok(decisive.includes(key), `${m.id} ${key}`);
+  let found = 0;
+  const visit = (answers) => {
+    const { next } = walk(answers);
+    if (next && decisive.includes(next.id)) {
+      const choices = next.options.filter((o) => walk({ ...answers, [next.id]: o.id }).answers[next.id] === o.id);
+      for (const o of choices) visit({ ...answers, [next.id]: o.id });
+      if (next.id !== 'goal') visit({ ...answers, [next.id]: null });
+    } else if (!recommend(answers).best) {
+      found += 1;
+      assert.equal(answers.size, 'none', JSON.stringify(answers));
+      assert.ok(recommend(answers).labelFirst, JSON.stringify(answers));
+      assert.ok(baseline(answers));
+    }
+  };
+  visit({});
+  assert.ok(found > 0);
 });
 
 test('review notes never imply a review that was not recorded', () => {

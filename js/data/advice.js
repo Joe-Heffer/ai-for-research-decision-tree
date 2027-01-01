@@ -143,6 +143,7 @@ export const checks = [
 
 /** Shown in place of a method when there are no labels and nothing fits without them. */
 export const labelling = {
+  status: 'No method fits yet',
   title: 'Label some examples first',
   summary:
     'You have no labelled examples, and none of the methods that suit your answers can learn this task without them. Label a sample before choosing a model.',
@@ -152,6 +153,7 @@ export const labelling = {
     'Have a second person label part of the same sample and measure how often you agree.',
     'Set some labelled examples aside for the final test, then answer these questions again with your new count.',
   ],
+  risk: 'Labels made before the definitions are settled are inconsistent, and the time spent on them is lost.',
   tools: [
     ['A spreadsheet, for tables', null],
     ['Label Studio (images, text, audio and time series)', 'https://labelstud.io/'],

@@ -2,24 +2,38 @@ import { examples, labelling } from './data/advice.js';
 import { families, methods } from './data/methods.js';
 import { diagram } from './diagrams.js';
 import {
+  actionPlan,
   BANDS,
   baseline,
+  COMPUTE_LABEL,
   checklist,
+  citation,
+  compareMethods,
   correctionUrl,
   decode,
+  draftWarning,
+  effortFor,
   encode,
   getMethod,
   getOption,
   getQuestion,
   journey,
+  labelGoal,
+  labelTarget,
+  linkTo,
+  mainRisk,
+  methodsParagraph,
   optionsFor,
   rank,
   recommend,
   remaining,
   reviewNote,
+  SKILLS_LABEL,
   skillsHelp,
+  TRANSPARENCY_LABEL,
   toMarkdown,
   toolsFor,
+  UNCERTAINTY_LABEL,
   walk,
   whatWouldChange,
   wording,
@@ -27,6 +41,7 @@ import {
 import { explain } from './glossary.js';
 import { icon } from './icons.js';
 import { drawTree } from './tree.js';
+import { SITE, VERSION } from './version.js';
 
 const STORE = 'ai-method-finder';
 const $ = (id) => document.getElementById(id);
@@ -44,10 +59,9 @@ const phone = matchMedia('(max-width: 619px)');
 const fold = (title, body) =>
   `<details class="fold"${phone.matches ? '' : ' open'}><summary>${title}</summary>${body}</details>`;
 
-const COMPUTE_LABEL = { laptop: 'Laptop or desktop', gpu: 'One GPU', cluster: 'Several GPUs' };
-const SKILLS_LABEL = { none: 'No coding needed', code: 'Python or R', deep: 'Neural network training' };
-const TRANSPARENCY_LABEL = { open: 'Directly readable', partial: 'Partly readable', opaque: 'Opaque (black box)' };
-const UNCERTAINTY_LABEL = { native: 'Built in', addon: 'Needs an extra step', poor: 'Limited by default' };
+/** Shared links point at this copy of the site, unless it is embedded in another page or opened from disk. */
+const site =
+  window.top === window.self && location.protocol.startsWith('http') ? location.origin + location.pathname : SITE;
 
 let answers = {};
 let editing = null; // id of an answered question that is open again
@@ -129,7 +143,7 @@ function renderCard() {
       <div class="bar"><i style="width:100%"></i></div>
       <h2 id="question" tabindex="-1">${heading(title)}</h2>
       <p>${prose(labelFirst ? labelling.summary : best.method.summary)}</p>
-      <button type="button" class="main" data-results>Explore the full recommendation${icon('down')}</button>
+      <button type="button" class="main" data-results>${labelFirst ? 'See what to do first' : 'Explore the full recommendation'}${icon('down')}</button>
       ${chosenList(path)}</div>`;
     return;
   }
@@ -187,18 +201,48 @@ function pointsList(reasons, kind) {
   return `<ul class="points">${list(chosen, (r) => `<li class="${kind}"><b>${signed(r.points)}</b><span>${prose(sentence(r.text))} <small class="source">${r.source ? `Evidence: ${anchor(r.source)}` : 'Judgement'}</small></span></li>`)}</ul>`;
 }
 
-/** The body shared by the main recommendation and the details window. */
-function methodBody(result, extra = '') {
+const riskText = ({ usual, yours }) =>
+  `<p>${prose(usual)}</p>${yours ? `<p class="aside"><b>From your answers:</b> ${prose(yours)}</p>` : ''}`;
+
+/** The three things to act on, shown directly under the name of the recommended method. */
+function planPanel(result) {
+  const { baseline, steps, risk } = actionPlan(result, answers);
+  return `<div class="plan">
+    <div><h3>${icon('baseline')}Baseline to beat</h3><p>${prose(baseline)}</p></div>
+    <div><h3>${icon('steps')}First three steps</h3><ol class="steps">${list(steps, (s) => `<li>${prose(s)}</li>`)}</ol></div>
+    <div><h3>${icon('risk')}Main risk</h3>${riskText(risk)}</div>
+  </div>`;
+}
+
+function effortPanel(method) {
+  const { labelling, compute, staff } = effortFor(method, answers);
+  const items = [
+    ['classify', 'Labelling', labelling],
+    ['compute', 'Computing', compute],
+    ['staff', 'Staff time', staff],
+  ];
+  return `<div class="effort"><h3>Rough effort</h3>
+    <dl>${list(items, ([name, term, { value, note }]) => `<div><dt>${icon(name)}${term}</dt><dd><b>${escapeHtml(value)}</b><small>${escapeHtml(note)}</small></dd></div>`)}</dl>
+    <p class="aside">Ranges are expert judgement. Run a small pilot before you set a budget.</p></div>`;
+}
+
+/** The body shared by the main recommendation and the details window. Only the window needs the steps. */
+function methodBody(result, { steps = true } = {}) {
   const { method, reasons, ruledOut } = result;
   const scored =
     ruledOut || !reasons.length
       ? ''
       : `
     <div><h3>${icon('favour')}In its favour</h3>${pointsList(reasons, 'up')}</div>
-    <div><h3>${icon('against')}Against it</h3>${pointsList(reasons, 'down')}<h3>${icon('elsewhere')}When to look elsewhere</h3><p>${prose(method.avoid)}</p></div>`;
-  return `<div class="columns">${scored}
-    <div><h3>${icon('steps')}First steps</h3><ol class="steps">${list(method.steps, (s) => `<li>${prose(s)}</li>`)}</ol>
-      ${scored ? '' : `<h3>${icon('elsewhere')}When to look elsewhere</h3><p>${prose(method.avoid)}</p>`}${extra}</div>
+    <div><h3>${icon('against')}Against it</h3>${pointsList(reasons, 'down')}</div>`;
+  return `<div class="columns">
+    ${
+      steps
+        ? `<div><h3>${icon('steps')}First steps</h3><ol class="steps">${list(method.steps, (s) => `<li>${prose(s)}</li>`)}</ol></div>
+    <div><h3>${icon('risk')}Main risk</h3>${riskText(mainRisk(result))}</div>`
+        : ''
+    }${scored}
+    <div><h3>${icon('elsewhere')}When to look elsewhere</h3><p>${prose(method.avoid)}</p></div>
     <div><h3>${icon('software')}Software</h3><ul class="links">${list(toolsFor(method, answers), (t) => `<li>${anchor(t)}</li>`)}</ul>
       ${fold(`Reading (${method.reading.length})`, `<h3 class="fold-title">${icon('reading')}Reading</h3><ul class="links">${list(method.reading, (r) => `<li>${anchor(r)}</li>`)}</ul>`)}</div>
   </div>
@@ -213,16 +257,19 @@ function skillsBlock(method) {
     <ul class="links">${list([...help.tools, ...help.people], item)}</ul></div>`;
 }
 
-/** Replaces the method profile when labelling has to come before any model. */
-function labelBody(method) {
-  return `<p class="summary">${prose(labelling.summary)}</p>
-    <div class="columns">
-      <div><h3>${icon('steps')}First steps</h3><ol class="steps">${list(labelling.steps, (s) => `<li>${prose(s)}</li>`)}</ol></div>
-      <div><h3>${icon('software')}Software</h3><ul class="links">${list(labelling.tools, (t) => `<li>${anchor(t)}</li>`)}</ul></div>
-      <div><h3>Once you have labels</h3><p>With 100 to 1,000 labelled examples, the leading choice would be:</p>
-        <button type="button" class="plain" data-method="${method.id}">${escapeHtml(method.name)}</button></div>
-    </div>
-    ${skillsBlock(method)}`;
+/** The leading method beside its closest alternatives. */
+function comparison() {
+  const { results, rows } = compareMethods(answers);
+  if (results.length < 2) return '';
+  return `<div class="compare"><div class="inner">
+      <h2 id="compare-title">Compare the candidates</h2>
+      <p class="intro">The leading method beside its closest ${results.length === 2 ? 'alternative' : 'two alternatives'}. Effort depends on your answers. Select a name for the full profile.</p>
+      <!-- Focusable, so that the keyboard can scroll it on narrow screens. -->
+      <div class="scroll" role="region" aria-labelledby="compare-title" tabindex="0"><table>
+        <thead><tr><td></td>${list(results, (r) => `<th scope="col"><button type="button" class="plain" data-method="${r.method.id}">${escapeHtml(r.method.name)}</button></th>`)}</tr></thead>
+        <tbody>${list(rows, (row) => `<tr><th scope="row">${row.name}</th>${list(row.cells, (c) => `<td>${escapeHtml(c)}</td>`)}</tr>`)}</tbody>
+      </table></div>
+    </div></div>`;
 }
 
 function verdictNotes({ best, alternatives, close }, left) {
@@ -233,7 +280,7 @@ function verdictNotes({ best, alternatives, close }, left) {
     );
   if (best.band === 'weak')
     notes.push(
-      'No method fits comfortably yet. Review the penalties below — usually the most practical fixes are collecting more labelled examples, narrowing the question or accessing more computing.',
+      'No method fits comfortably yet. Review the points against it below — usually the most practical fixes are collecting more labelled examples, narrowing the question or accessing more computing.',
     );
   else if (best.method.family === 'classical')
     notes.push(
@@ -256,7 +303,11 @@ function routeList(steps) {
       <div><small>${escapeHtml(s.question.name)}</small><button type="button" class="plain" data-open="${s.question.id}">${s.option ? escapeHtml(s.option.label) : 'Not sure'}</button></div>
       <div><small>${s.left} of ${methods.length} methods possible</small><div class="meter"><i style="width:${(s.left / methods.length) * 100}%"></i></div>
         ${count ? `<details><summary>Ruled out ${count}</summary><p>${escapeHtml(s.removed.map((m) => m.short ?? m.name).join(', '))}</p></details>` : '<p class="none">Ruled nothing out</p>'}</div>
-      <div><small>${lead}</small><button type="button" class="plain" data-method="${s.leader.id}">${escapeHtml(s.leader.name)}</button><p class="none">${s.points} points${level}</p></div></li>`;
+      ${
+        s.leader
+          ? `<div><small>${lead}</small><button type="button" class="plain" data-method="${s.leader.id}">${escapeHtml(s.leader.name)}</button><p class="none">${s.points} points${level}</p></div>`
+          : '<div><small>Nothing in front</small><p class="none">No method is left</p></div>'
+      }</li>`;
   })}</ol>`;
 }
 
@@ -266,50 +317,118 @@ function drawback(result) {
   return worst?.points < 0 ? sentence(worst.text) : '';
 }
 
-function renderResults() {
-  const host = $('results');
-  const { path } = walk(answers);
-  host.hidden = !path.length;
-  if (!path.length) {
-    host.innerHTML = '';
-    return;
-  }
+const flipList = (flips) =>
+  `<ul class="flips">${list(
+    flips,
+    (f) => `<li>
+          <small>${f.question.name}: ${escapeHtml(f.option.label)}</small>
+          <button type="button" data-method="${f.method.id}">${escapeHtml(f.method.name)}</button></li>`,
+  )}</ul>`;
 
-  const result = recommend(answers);
-  const { best, alternatives, labelFirst } = result;
-  const flips = whatWouldChange(answers);
-  const base = baseline(answers);
-  const date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-
-  host.innerHTML = `
-    <div class="verdict"><div class="inner">
-      ${
-        labelFirst
-          ? `<p class="kind">Before choosing a model</p>
-      <h2>${labelling.title}</h2>
-      ${labelBody(labelFirst)}`
-          : `      <p class="kind">${bandLabel(best)}, ${best.points} points</p>
-      <h2>${heading(best.method.name)}</h2>
-      <div class="explain">
-        <div><p class="summary">${prose(best.method.summary)}</p>
-        <p class="how">${prose(best.method.how)}</p></div>
-        ${diagram(best.method.id)}
-      </div>
-      ${methodProfile(best.method)}
-      ${verdictNotes(result, remaining(answers))}
-      ${skillsBlock(best.method)}
-      ${methodBody(best, base ? `<h3>${icon('baseline')}Baseline to beat</h3><p>${prose(base)}</p><p class="base-note">${explain('A complex model earns its place only when it clearly outperforms this baseline on the same held-out test.')}</p>` : '')}`
-      }
-    </div></div>
-
-    <div class="route"><div class="inner">
+const routeSection = () => `<div class="route"><div class="inner">
       ${fold(
         'How your answers led here',
         `<h2 class="fold-title">How your answers led here</h2>
       <p class="intro">The method in front after each answer, and how many were still possible. Select an answer to revise it.</p>
       ${routeList(journey(answers))}`,
       )}
+    </div></div>`;
+
+const beforeSection = () => `<div class="before"><div class="inner">
+      <h2>Before you start</h2>
+      <p class="intro">Key methodological, governance and reporting checks tailored to your answers.</p>
+      <ul class="todo">${list(checklist(answers), (c) => `<li>${prose(c.text)}${c.link ? anchor(c.link) : ''}</li>`)}</ul>
+    </div></div>`;
+
+/** The draft paragraph is left out when labelling comes first, because there is nothing to describe. */
+function recordSection(date) {
+  const paragraph = methodsParagraph(answers);
+  const warning = draftWarning(answers);
+  const draft = paragraph
+    ? `<div><h3>Draft methods paragraph</h3>
+          <p class="aside">A starting point for a methods section or grant application. Edit it before use.${warning ? ` <b>${escapeHtml(warning)}</b>` : ''}</p>
+          <blockquote id="paragraph">${escapeHtml(paragraph)}</blockquote></div>`
+    : '';
+  return `<div class="record"><div class="inner">
+      <h2>Keep a record</h2>
+      <div class="split">
+        ${draft}
+        <div><h3>For reviewers</h3>
+          <dl class="provenance">
+            <div><dt>Link to these answers</dt><dd><a href="${escapeHtml(linkTo(answers, site))}">${escapeHtml(linkTo(answers, site))}</a></dd></div>
+            <div><dt>Tool version</dt><dd>${VERSION}, used on ${date}</dd></div>
+            <div><dt>Suggested citation</dt><dd>${escapeHtml(citation(date))}</dd></div>
+          </dl></div>
+      </div>
+      <div class="keep">
+        <button type="button" class="main" data-copy="markdown">${icon('copy')}Copy summary as Markdown</button>
+        ${paragraph ? `<button type="button" class="plain" data-copy="paragraph">${icon('copy')}Copy methods paragraph</button>` : ''}
+        <button type="button" class="plain" data-copy="link">${icon('link')}Copy link to these answers</button>
+        <button type="button" class="plain" data-print>${icon('print')}Print or save as PDF</button>
+        <span id="copied" role="status"></span>
+      </div>
+      <details id="preview"><summary>Preview the Markdown summary</summary><pre id="markdown" tabindex="0"></pre></details>
+    </div></div>`;
+}
+
+/** Shown when labelling has to come before any model. */
+function labelFirstPage(target, date) {
+  const { method } = target;
+  const goal = labelGoal(target, answers);
+  const flips = whatWouldChange(answers);
+  return `
+    <div class="verdict"><div class="inner">
+      <p class="kind">${labelling.status}</p>
+      <h2>${labelling.title}</h2>
+      <div class="plan">
+        <div><h3>${icon('baseline')}Baseline to beat</h3><p>${prose(baseline(answers) ?? 'The simplest method your field already accepts.')}</p></div>
+        <div><h3>${icon('steps')}First steps</h3><ol class="steps">${list(labelling.steps, (s) => `<li>${prose(s)}</li>`)}</ol></div>
+        <div><h3>${icon('risk')}Main risk</h3><p>${prose(labelling.risk)}</p></div>
+      </div>
+      <p class="summary">${prose(labelling.summary)}</p>
+      <div class="effort"><h3>What to aim for</h3><dl>
+        <div><dt>${icon('classify')}Labelling</dt><dd><b>${escapeHtml(goal.value)}</b><small>${escapeHtml(goal.note)}</small></dd></div>
+        <div><dt>${icon('family')}Method to plan for</dt><dd><button type="button" class="plain" data-method="${method.id}">${escapeHtml(method.name)}</button><small>${escapeHtml(labelTarget(target))}</small></dd></div>
+        <div><dt>${icon('software')}Labelling software</dt><dd><ul class="links">${list(labelling.tools, (t) => `<li>${anchor(t)}</li>`)}</ul></dd></div>
+      </dl></div>
+      ${skillsBlock(method)}
     </div></div>
+
+    <div class="others"><div class="inner">
+      <h2>What would make a method possible</h2>
+      ${
+        flips.length
+          ? `<p class="intro">Single changes to your answers that would put a method on top without labelling first, or once you have labels.</p>${flipList(flips)}`
+          : '<p>No single change to your answers is enough on its own.</p>'
+      }
+    </div></div>
+
+    ${routeSection()}
+    ${beforeSection()}
+    ${recordSection(date)}`;
+}
+
+function methodPage(result, date) {
+  const { best, alternatives } = result;
+  const flips = whatWouldChange(answers);
+
+  return `
+    <div class="verdict"><div class="inner">
+      <p class="kind">${bandLabel(best)}</p>
+      <h2>${heading(best.method.name)}</h2>
+      ${planPanel(best)}
+      ${verdictNotes(result, remaining(answers))}
+      ${effortPanel(best.method)}
+      ${skillsBlock(best.method)}
+      <div class="explain">
+        <div><h3>What it is</h3><p class="summary">${prose(best.method.summary)}</p>
+        <p class="how">${prose(best.method.how)}</p></div>
+        ${diagram(best.method.id)}
+      </div>
+      ${methodProfile(best.method)}
+    </div></div>
+
+    ${comparison()}
 
     <div class="others"><div class="inner split">
       <div><h2>Also consider</h2>
@@ -330,42 +449,49 @@ function renderResults() {
         <p class="intro">Single changes to your data, constraints or priorities that would place a different method at the top.</p>
         ${
           flips.length
-            ? `<ul class="flips">${list(
-                flips,
-                (f) => `<li>
-          <small>${f.question.name}: ${escapeHtml(f.option.label)}</small>
-          <button type="button" data-method="${f.method.id}">${escapeHtml(f.method.name)}</button></li>`,
-              )}</ul>`
+            ? flipList(flips)
             : '<p>No single change to your circumstances puts another method on top — your core goal and data structure decide this choice.</p>'
         }</div>
     </div></div>
 
-    <div class="before"><div class="inner">
-      <h2>Before you start</h2>
-      <p class="intro">Key methodological, governance and reporting checks tailored to your answers.</p>
-      <ul class="todo">${list(checklist(answers), (c) => `<li>${prose(c.text)}${c.link ? anchor(c.link) : ''}</li>`)}</ul>
-      <div class="keep">
-        <button type="button" class="main" data-copy="summary">${icon('copy')}Copy summary as Markdown</button>
-        ${window.top === window.self ? `<button type="button" class="plain" data-copy="link">${icon('link')}Copy link to these answers</button>` : ''}
-        <span id="copied" role="status"></span>
-      </div>
-      <details id="preview"><summary>Preview the Markdown summary</summary><pre id="markdown" tabindex="0"></pre></details>
-    </div></div>`;
-  $('markdown').textContent = toMarkdown(answers, date);
+    <div class="scores"><div class="inner">
+      <h2>Why this method scored ${best.points} points</h2>
+      ${methodBody(best, { steps: false })}
+    </div></div>
+
+    ${routeSection()}
+    ${beforeSection()}
+    ${recordSection(date)}`;
 }
 
+function renderResults() {
+  const host = $('results');
+  const { path } = walk(answers);
+  host.hidden = !path.length;
+  if (!path.length) {
+    host.innerHTML = '';
+    return;
+  }
+
+  const result = recommend(answers);
+  const date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  host.innerHTML = result.labelFirst ? labelFirstPage(result.labelFirst, date) : methodPage(result, date);
+  $('markdown').textContent = toMarkdown(answers, date, site);
+}
+
+/** Kind is “link”, or the id of the element that holds the text. */
 async function copy(kind) {
-  const text = kind === 'link' ? location.href : $('markdown').textContent;
+  const text = kind === 'link' ? linkTo(answers, site) : $(kind).textContent;
   try {
     await navigator.clipboard.writeText(text);
     $('copied').textContent = 'Copied';
   } catch {
-    $('preview').open = true;
-    if (kind === 'summary') getSelection().selectAllChildren($('markdown'));
+    if (kind === 'markdown') $('preview').open = true;
+    if (kind !== 'link') getSelection().selectAllChildren($(kind));
     $('copied').textContent =
       kind === 'link'
-        ? 'Copying is blocked here. Copy the URL from your address bar.'
-        : 'Copying is blocked here. The summary is selected below.';
+        ? 'Copying is blocked here. Copy the link shown above.'
+        : `Copying is blocked here. The ${kind === 'markdown' ? 'summary' : 'paragraph'} is selected for you to copy.`;
   }
 }
 
@@ -410,6 +536,7 @@ function showMethod(id) {
     <p class="how">${prose(method.how)}</p>
     ${diagram(method.id)}
     ${methodProfile(method)}
+    ${answers.goal && !ruledOut ? effortPanel(method) : ''}
     ${ruledOut ? `<ul class="notes"><li>${prose(sentence(ruledOut))}</li></ul>` : ''}
     ${!answers.goal ? `<p class="intro">${escapeHtml(family.description)}</p>` : ''}
     ${methodBody(result)}`;
@@ -454,6 +581,7 @@ document.addEventListener('click', (event) => {
   if (question) choose(question, option || null);
   else if (reopen) open(reopen);
   else if (kind) copy(kind);
+  else if ('print' in button.dataset) print();
   else if (example) {
     $('examples-box').open = false;
     update(examples[example].answers, { focus: false });
@@ -479,6 +607,11 @@ $('show-tree').addEventListener('click', () => {
 $('toggle-out').addEventListener('click', () => {
   showOut = !showOut;
   renderTree();
+});
+
+/* Folded sections are printed in full. */
+addEventListener('beforeprint', () => {
+  for (const details of document.querySelectorAll('#results details.fold')) details.open = true;
 });
 
 phone.addEventListener('change', () => {

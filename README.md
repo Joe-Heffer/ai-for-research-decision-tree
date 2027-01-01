@@ -12,7 +12,12 @@ Answer up to ten questions about your research goal, data, and constraints. The 
 - **Decision trail** showing how each answer narrowed the field
 - **Close alternatives** and the key trade-offs that ranked them lower
 - **Sensitivity check** showing which single change in your constraints would put another method on top
-- **Practical next steps**, including a simple baseline to beat, a pre-flight checklist, and a Markdown summary for grant proposals or methods sections
+- **Action plan** at the top of the result, with a baseline to beat, the first three steps and the main risk
+- **Rough effort** for labelling, computing and staff time
+- **Side-by-side comparison** of the two or three leading methods
+- **Exportable record** with a draft methods paragraph, a link back to the answers, the tool version and a suggested citation, as Markdown or a printed page
+
+If you have no labelled data and every method needs some, the tool says so and explains how much to label first.
 
 It often recommends non-neural methods: small tabular datasets, single time series, and causal questions are usually better served by simpler statistical models.
 
@@ -20,7 +25,7 @@ It often recommends non-neural methods: small tabular datasets, single time seri
 
 Eligible methods start at 50 points. Answers add or subtract points with plain-English reasons, or rule a method out when it cannot match your goal, data, or constraints. Methods are workable from 58 points and a strong fit from 78, with ties broken in favour of the simpler option.
 
-> **Note:** All point values are expert judgement and have not been empirically validated against project outcomes. Each reason is shown with a source that supports it, or marked as judgement. Review recommendations with colleagues before using them for formal advice.
+> **Note:** All point values and effort ranges are expert judgement and have not been empirically validated against project outcomes. Each reason is shown with a source that supports it, or marked as judgement. Review recommendations with colleagues before using them for formal advice.
 
 ## Local development
 
@@ -55,6 +60,8 @@ Content is separated from the application logic:
 | `js/data/methods.js` | Method families, descriptions, scoring rules, software, and reading |
 | `js/data/evidence.js` | Sources for individual scoring rules |
 | `js/data/advice.js` | Baselines, pre-flight checks, and worked examples |
+| `js/data/planning.js` | Data needs, effort ranges, and the main risk for each method |
+| `js/version.js` | Version and citation details (keep the version in step with `package.json`, and raise it when the scoring or advice changes) |
 | `js/data/glossary.js` | Plain-English meanings of hard terms |
 | `js/diagrams.js` | Captioned diagrams (required for every method) |
 | `js/engine.js` | Scoring, ranking, shared links, and Markdown export |

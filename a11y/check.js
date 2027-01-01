@@ -24,6 +24,7 @@ const states = [
   { name: 'first question', ready: '#question' },
   { name: 'part way through', hash: partial, ready: '#status button' },
   { name: 'full recommendation', hash: answered, ready: '.verdict' },
+  { name: 'no method fits', hash: 'a-gl-bo-ds-n0-un-sl-yo-cl-kn', ready: '.verdict' },
   {
     name: 'tree',
     hash: partial,

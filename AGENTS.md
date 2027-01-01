@@ -9,3 +9,4 @@ Static ES-module site with no build step or runtime dependencies. Run `npm run c
 * Prose is in British English with curly quotation marks (“ ” ‘ ’).
 * Use `*` for unordered lists in Markdown.
 * Tests do not open a browser: after changing `css/`, `index.html`, `js/app.js`, `js/tree.js` or `js/diagrams.js`, check wide and narrow widths in light and dark themes.
+* When scoring rules or advice change, raise the version in `js/version.js`, `package.json` and `package-lock.json` together, because exported summaries quote it.

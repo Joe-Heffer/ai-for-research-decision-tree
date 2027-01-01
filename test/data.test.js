@@ -3,6 +3,7 @@ import test from 'node:test';
 import { baselines, checks, examples, labelling, skillsAdvice } from '../js/data/advice.js';
 import { evidence } from '../js/data/evidence.js';
 import { families, methods } from '../js/data/methods.js';
+import { labellingMinutes, noLabelling, plans } from '../js/data/planning.js';
 import { questions } from '../js/data/questions.js';
 import { diagram, diagrams } from '../js/diagrams.js';
 import { baseline, optionsFor, rank, walk } from '../js/engine.js';
@@ -174,7 +175,23 @@ test('text shown to people uses typographic quotation marks', () => {
   look(families, 'families');
   look(methods, 'methods');
   look([baselines, checks, examples, labelling, skillsAdvice], 'advice');
+  look([plans, labellingMinutes, noLabelling], 'planning');
   for (const [id, d] of Object.entries(diagrams)) look(d.caption, `diagram ${id}`);
+});
+
+test('every method has a complete plan', () => {
+  assert.deepEqual(Object.keys(plans).sort(), methods.map((m) => m.id).sort());
+  for (const [id, p] of Object.entries(plans)) {
+    assert.match(p.phrase, /^(an? )?\S.*[^.]$/, `${id} phrase`);
+    assert.match(p.risk, /^[A-Z].*\.$/, `${id} risk`);
+    assert.ok(p.needs && p.compute, `${id} text`);
+    for (const range of [p.weeks, p.labels]) {
+      if (range) assert.ok(range.length === 2 && range[0] > 0 && range[0] < range[1], `${id} range`);
+    }
+    const { goals } = methods.find((m) => m.id === id);
+    if (['classify', 'locate', 'extract', 'convert'].some((g) => g in goals)) assert.ok(p.labels, `${id} labels`);
+  }
+  for (const [c] of [...labellingMinutes, ...noLabelling]) checkCondition(c, 'planning');
 });
 
 test('every cited source is defined, and every source is cited', () => {
