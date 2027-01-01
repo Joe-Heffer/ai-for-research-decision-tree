@@ -162,6 +162,68 @@ details { margin-top: 12px; }
 summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; text-decoration: underline; text-underline-offset: 3px; }
 pre { background: var(--tile); border-radius: 10px; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 ui-monospace, Consolas, monospace; max-height: 420px; overflow-y: auto; margin: 0; }
 
+/* ---------- The route through the questions ---------- */
+.route { border-top: 1px solid var(--line); padding-block: clamp(32px, 4vw, 60px); }
+.route h2 { font-size: clamp(25px, 2.8vw, 34px); margin-bottom: 10px; }
+.route ol { list-style: none; }
+.route li { position: relative; display: grid; gap: 10px 32px; padding: 0 0 22px 34px; }
+.route li::before { content: ''; position: absolute; left: 5px; top: 5px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--soft); background: var(--bg); z-index: 1; }
+.route li.changed::before { background: var(--rose); border-color: var(--rose); }
+.route li:not(:last-child)::after { content: ''; position: absolute; left: 11.5px; top: 8px; bottom: -8px; width: 2px; background: var(--line); }
+.route small { display: block; font-size: 14px; color: var(--soft); }
+.route button { text-align: start; padding: 0; min-height: 32px; font-weight: 650; }
+.route li:not(.changed) [data-method] { font-weight: 400; }
+.route .meter { margin-bottom: 2px; }
+.route details { margin: 0; font-size: 14.5px; }
+.route summary { min-height: 32px; }
+.route .none { font-size: 14.5px; color: var(--soft); }
+@media (min-width: 760px) { .route li { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 5fr); } }
+
+/* ---------- Method diagrams ---------- */
+.explain { display: grid; gap: 20px 56px; align-items: start; }
+@media (min-width: 900px) { .explain { grid-template-columns: minmax(0, 1fr) minmax(0, 460px); } }
+.diagram { margin: 18px 0 0; max-width: 460px; }
+.diagram svg { display: block; width: 100%; height: auto; }
+.diagram figcaption { margin-top: 8px; font-size: 14.5px; line-height: 1.45; color: var(--soft); }
+.diagram { --go: light-dark(#1b6b45, #84cfa2); --go-tint: light-dark(#e0f0e6, #1d3a2c); --plain: light-dark(#f1f5f2, #1d2924); --edge: light-dark(#6d8277, #7f958a); }
+.diagram text { font: 500 12.5px var(--body); fill: var(--ink); text-anchor: middle; }
+.diagram text.small { font-size: 11.5px; }
+.diagram text.big { font-size: 22px; }
+.diagram text.strong { font-weight: 700; }
+.diagram text.start { text-anchor: start; }
+.diagram text.end { text-anchor: end; }
+.diagram text.hi { fill: var(--rose); }
+.diagram text.go { fill: var(--go); }
+.diagram text.on-hi { fill: var(--petal-ink); }
+.diagram .line { fill: none; stroke: var(--edge); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.diagram .line.thick { stroke-width: 2.5; }
+.diagram .line.hi { stroke: var(--rose); }
+.diagram .line.go { stroke: var(--go); }
+.diagram .line.soft { opacity: .7; }
+.diagram .line.faint { stroke-width: .8; opacity: .6; }
+.diagram .line.dash { stroke-dasharray: 4 4; }
+.diagram .head { fill: var(--edge); }
+.diagram .head.hi { fill: var(--rose); }
+.diagram .head.go { fill: var(--go); }
+.diagram .dot { fill: var(--edge); }
+.diagram .dot.hi { fill: var(--rose); }
+.diagram .dot.go { fill: var(--go); }
+.diagram .fill { fill: var(--edge); fill-opacity: .25; }
+.diagram .fill.hi { fill: var(--rose); fill-opacity: .18; }
+.diagram .fill.strong { fill-opacity: .8; }
+.diagram .box { fill: var(--plain); stroke: var(--edge); stroke-width: 1.2; }
+.diagram .box.hi { fill: var(--petal); stroke: var(--rose); }
+.diagram .box.go { fill: var(--go-tint); stroke: var(--go); }
+.diagram .box.solid { fill: var(--edge); }
+.diagram .box.hi.solid { fill: var(--rose); }
+.diagram .box.go.solid { fill: var(--go); }
+.diagram .box.clear { fill: none; stroke-width: 2.2; }
+.diagram .cell { fill: none; stroke: var(--line); stroke-width: .8; }
+.diagram .cell.hi { fill: var(--rose); }
+.diagram .cell.go { fill: var(--go); }
+.diagram .cell.solid { fill-opacity: .8; }
+.diagram .cell.blank { fill: var(--ink); fill-opacity: .8; }
+
 /* ---------- Examples and notes ---------- */
 .examples { padding-block: clamp(32px, 4vw, 60px); }
 .examples ul { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); column-gap: 56px; margin-top: 16px; }

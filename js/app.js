@@ -1,9 +1,10 @@
 import {
-  BANDS, baseline, checklist, decode, encode, getMethod, getOption, getQuestion, optionsFor,
+  BANDS, baseline, checklist, decode, encode, getMethod, getOption, getQuestion, journey, optionsFor,
   rank, recommend, remaining, toMarkdown, toolsFor, walk, whatWouldChange, wording,
 } from './engine.js';
 import { families, methods } from './data/methods.js';
 import { examples } from './data/advice.js';
+import { diagram } from './diagrams.js';
 import { drawTree } from './tree.js';
 
 const STORE = 'ai-method-finder';
@@ -152,6 +153,20 @@ function verdictNotes({ best, alternatives, close }, left) {
   return notes.length ? `<ul class="notes">${list(notes, (n) => `<li>${escape(n)}</li>`)}</ul>` : '';
 }
 
+/** The answers in order, each with the methods it removed and the one it put in front. */
+function routeList(steps) {
+  return `<ol>${list(steps, (s, i) => {
+    const count = s.removed.length;
+    const level = s.tied ? `, level with ${s.tied === 1 ? 'one other' : `${s.tied} others`}` : '';
+    const lead = i === 0 ? 'Starts in front' : s.changed ? 'Takes the lead' : 'Still in front';
+    return `<li class="${s.changed ? 'changed' : ''}">
+      <div><small>${escape(s.question.name)}</small><button type="button" class="plain" data-open="${s.question.id}">${s.option ? escape(s.option.label) : 'Not sure'}</button></div>
+      <div><small>${s.left} of ${methods.length} methods possible</small><div class="meter"><i style="width:${(s.left / methods.length) * 100}%"></i></div>
+        ${count ? `<details><summary>Ruled out ${count}</summary><p>${escape(s.removed.map((m) => m.short ?? m.name).join(', '))}</p></details>` : '<p class="none">Ruled nothing out</p>'}</div>
+      <div><small>${lead}</small><button type="button" class="plain" data-method="${s.leader.id}">${escape(s.leader.name)}</button><p class="none">${s.points} points${level}</p></div></li>`;
+  })}</ol>`;
+}
+
 /** The main negative reason a rival ranks below the winner, if any. */
 function drawback(result) {
   const worst = [...result.reasons].sort((a, b) => a.points - b.points)[0];
@@ -174,11 +189,20 @@ function renderResults() {
     <div class="verdict"><div class="inner">
       <p class="kind">${bandLabel(best)}, ${best.points} points</p>
       <h2>${heading(best.method.name)}</h2>
-      <p class="summary">${escape(best.method.summary)}</p>
-      <p class="how">${escape(best.method.how)}</p>
+      <div class="explain">
+        <div><p class="summary">${escape(best.method.summary)}</p>
+        <p class="how">${escape(best.method.how)}</p></div>
+        ${diagram(best.method.id)}
+      </div>
       ${methodProfile(best.method)}
       ${verdictNotes(result, remaining(answers))}
       ${methodBody(best, base ? `<h3>Baseline to beat</h3><p>${escape(base)}</p><p class="base-note">A complex model earns its place only when it clearly outperforms this baseline on the same held-out test.</p>` : '')}
+    </div></div>
+
+    <div class="route"><div class="inner">
+      <h2>How your answers led here</h2>
+      <p class="intro">The method in front after each answer, and how many were still possible. Select an answer to revise it.</p>
+      ${routeList(journey(answers))}
     </div></div>
 
     <div class="others"><div class="inner split">
@@ -264,6 +288,7 @@ function showMethod(id) {
     <h2 id="detail-title">${heading(method.name)}</h2>
     <p class="summary">${escape(method.summary)}</p>
     <p class="how">${escape(method.how)}</p>
+    ${diagram(method.id)}
     ${methodProfile(method)}
     ${ruledOut ? `<ul class="notes"><li>${escape(sentence(ruledOut))}</li></ul>` : ''}
     ${!answers.goal ? `<p class="intro">${escape(family.description)}</p>` : ''}
