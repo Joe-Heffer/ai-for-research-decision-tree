@@ -5,9 +5,9 @@
  * skipped is stored as null, which counts as answered but matches no rule.
  */
 
-import { questions } from './data/questions.js';
-import { methods } from './data/methods.js';
 import { baselines, checks } from './data/advice.js';
+import { methods } from './data/methods.js';
+import { questions } from './data/questions.js';
 
 export const START = 50;
 

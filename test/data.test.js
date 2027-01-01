@@ -1,8 +1,8 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { questions } from '../js/data/questions.js';
-import { families, methods } from '../js/data/methods.js';
+import test from 'node:test';
 import { baselines, checks, examples } from '../js/data/advice.js';
+import { families, methods } from '../js/data/methods.js';
+import { questions } from '../js/data/questions.js';
 import { diagram, diagrams } from '../js/diagrams.js';
 import { baseline, optionsFor, rank, walk } from '../js/engine.js';
 

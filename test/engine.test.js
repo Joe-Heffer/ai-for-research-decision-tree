@@ -1,5 +1,8 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { examples } from '../js/data/advice.js';
+import { methods } from '../js/data/methods.js';
 import {
   BANDS,
   baseline,
@@ -14,9 +17,6 @@ import {
   walk,
   whatWouldChange,
 } from '../js/engine.js';
-import { readFile } from 'node:fs/promises';
-import { examples } from '../js/data/advice.js';
-import { methods } from '../js/data/methods.js';
 
 const top = (answers) => rank(answers)[0].method.id;
 const find = (answers, id) => rank(answers).find((r) => r.method.id === id);

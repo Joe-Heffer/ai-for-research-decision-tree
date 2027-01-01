@@ -1,3 +1,6 @@
+import { examples } from './data/advice.js';
+import { families, methods } from './data/methods.js';
+import { diagram } from './diagrams.js';
 import {
   BANDS,
   baseline,
@@ -18,17 +21,14 @@ import {
   whatWouldChange,
   wording,
 } from './engine.js';
-import { families, methods } from './data/methods.js';
-import { examples } from './data/advice.js';
-import { diagram } from './diagrams.js';
 import { drawTree } from './tree.js';
 
 const STORE = 'ai-method-finder';
 const $ = (id) => document.getElementById(id);
-const escape = (text) =>
+const escapeHtml = (text) =>
   String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /** Keeps hyphenated words such as “Fine-tuned” on one line in headings. */
-const heading = (text) => escape(text).replace(/\S+-\S+/g, '<span class="whole">$&</span>');
+const heading = (text) => escapeHtml(text).replace(/\S+-\S+/g, '<span class="whole">$&</span>');
 const sentence = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
 const list = (items, render) => items.map(render).join('');
 
@@ -95,7 +95,7 @@ function chosenList(path, current) {
   return `<div class="chosen"><h3>Your answers <span>Select any to revise</span></h3><ul>${list(
     path,
     (q) => `
-    <li><button type="button" data-open="${q.id}"${q.id === current ? ' aria-current="true"' : ''}>${q.name}: <b>${answers[q.id] === null ? 'Not sure' : escape(getOption(q.id, answers[q.id]).label)}</b></button></li>`,
+    <li><button type="button" data-open="${q.id}"${q.id === current ? ' aria-current="true"' : ''}>${q.name}: <b>${answers[q.id] === null ? 'Not sure' : escapeHtml(getOption(q.id, answers[q.id]).label)}</b></button></li>`,
   )}</ul></div>`;
 }
 
@@ -111,7 +111,7 @@ function renderCard() {
       <header><span>All ${total} questions answered</span>${reset}</header>
       <div class="bar"><i style="width:100%"></i></div>
       <h2 id="question" tabindex="-1">Best fit: ${heading(best.method.name)}</h2>
-      <p>${escape(best.method.summary)}</p>
+      <p>${escapeHtml(best.method.summary)}</p>
       <button type="button" class="main" data-results>Explore the full recommendation</button>
       ${chosenList(path)}</div>`;
     return;
@@ -125,12 +125,12 @@ function renderCard() {
     <header><span>Question ${position + 1} of ${question.id === 'goal' && !path.length ? 'up to 10' : total}</span>
       ${position > 0 ? '<button type="button" class="plain" data-back>Back</button>' : ''}${reset}</header>
     <div class="bar"><i style="width:${(position / total) * 100}%"></i></div>
-    <h2 id="question" tabindex="-1">${escape(wording(question.text, answers))}</h2>
-    ${help ? `<p>${escape(help)}</p>` : ''}
+    <h2 id="question" tabindex="-1">${escapeHtml(wording(question.text, answers))}</h2>
+    ${help ? `<p>${escapeHtml(help)}</p>` : ''}
     <ul class="options">${list(
       optionsFor(question, before),
       (o) => `
-      <li><button type="button" data-question="${question.id}" data-option="${o.id}"${editing ? ` aria-pressed="${answers[question.id] === o.id}"` : ''}><b>${escape(o.label)}</b>${o.hint ? `<small>${escape(o.hint)}</small>` : ''}</button></li>`,
+      <li><button type="button" data-question="${question.id}" data-option="${o.id}"${editing ? ` aria-pressed="${answers[question.id] === o.id}"` : ''}><b>${escapeHtml(o.label)}</b>${o.hint ? `<small>${escapeHtml(o.hint)}</small>` : ''}</button></li>`,
     )}</ul>
     ${question.id === 'goal' ? '' : `<button type="button" class="plain" data-question="${question.id}" data-option="">Not sure — skip this question</button>`}
     ${chosenList(path, editing)}`;
@@ -140,7 +140,7 @@ function renderCard() {
 
 const signed = (n) => (n > 0 ? `+${n}` : `−${Math.abs(n)}`);
 const anchor = ([label, url]) =>
-  url ? `<a href="${escape(url)}" target="_blank" rel="noopener">${escape(label)}</a>` : escape(label);
+  url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(label)}</a>` : escapeHtml(label);
 const bandLabel = (result) => (result.ruledOut ? 'Ruled out' : BANDS.find((b) => b.id === result.band).label);
 
 function methodProfile(method) {
@@ -153,7 +153,7 @@ function methodProfile(method) {
     ['Uncertainty', UNCERTAINTY_LABEL[method.uncertainty]],
   ];
   if (method.hosted) items.push(['Data handling', 'Often uses external APIs']);
-  return `<dl class="traits">${list(items, ([term, value]) => `<div><dt>${term}</dt><dd>${escape(value)}</dd></div>`)}</dl>`;
+  return `<dl class="traits">${list(items, ([term, value]) => `<div><dt>${term}</dt><dd>${escapeHtml(value)}</dd></div>`)}</dl>`;
 }
 
 function pointsList(reasons, kind) {
@@ -162,7 +162,7 @@ function pointsList(reasons, kind) {
     .sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
   if (!chosen.length)
     return `<p>${kind === 'up' ? 'Nothing in its favour from your answers so far.' : 'None of your answers count against it so far.'}</p>`;
-  return `<ul class="points">${list(chosen, (r) => `<li class="${kind}"><b>${signed(r.points)}</b><span>${escape(sentence(r.text))}</span></li>`)}</ul>`;
+  return `<ul class="points">${list(chosen, (r) => `<li class="${kind}"><b>${signed(r.points)}</b><span>${escapeHtml(sentence(r.text))}</span></li>`)}</ul>`;
 }
 
 /** The body shared by the main recommendation and the details window. */
@@ -173,10 +173,10 @@ function methodBody(result, extra = '') {
       ? ''
       : `
     <div><h3>In its favour</h3>${pointsList(reasons, 'up')}</div>
-    <div><h3>Against it</h3>${pointsList(reasons, 'down')}<h3>When to look elsewhere</h3><p>${escape(method.avoid)}</p></div>`;
+    <div><h3>Against it</h3>${pointsList(reasons, 'down')}<h3>When to look elsewhere</h3><p>${escapeHtml(method.avoid)}</p></div>`;
   return `<div class="columns">${scored}
-    <div><h3>First steps</h3><ol class="steps">${list(method.steps, (s) => `<li>${escape(s)}</li>`)}</ol>
-      ${scored ? '' : `<h3>When to look elsewhere</h3><p>${escape(method.avoid)}</p>`}${extra}</div>
+    <div><h3>First steps</h3><ol class="steps">${list(method.steps, (s) => `<li>${escapeHtml(s)}</li>`)}</ol>
+      ${scored ? '' : `<h3>When to look elsewhere</h3><p>${escapeHtml(method.avoid)}</p>`}${extra}</div>
     <div><h3>Software</h3><ul class="links">${list(toolsFor(method, answers), (t) => `<li>${anchor(t)}</li>`)}</ul>
       <h3>Reading</h3><ul class="links">${list(method.reading, (r) => `<li>${anchor(r)}</li>`)}</ul></div>
   </div>`;
@@ -200,7 +200,7 @@ function verdictNotes({ best, alternatives, close }, left) {
     notes.push(
       `Close call: ${alternatives[0].method.name} scored nearly the same. Benchmark both on the same held-out test set before committing.`,
     );
-  return notes.length ? `<ul class="notes">${list(notes, (n) => `<li>${escape(n)}</li>`)}</ul>` : '';
+  return notes.length ? `<ul class="notes">${list(notes, (n) => `<li>${escapeHtml(n)}</li>`)}</ul>` : '';
 }
 
 /** The answers in order, each with the methods it removed and the one it put in front. */
@@ -210,10 +210,10 @@ function routeList(steps) {
     const level = s.tied ? `, level with ${s.tied === 1 ? 'one other' : `${s.tied} others`}` : '';
     const lead = i === 0 ? 'Starts in front' : s.changed ? 'Takes the lead' : 'Still in front';
     return `<li class="${s.changed ? 'changed' : ''}">
-      <div><small>${escape(s.question.name)}</small><button type="button" class="plain" data-open="${s.question.id}">${s.option ? escape(s.option.label) : 'Not sure'}</button></div>
+      <div><small>${escapeHtml(s.question.name)}</small><button type="button" class="plain" data-open="${s.question.id}">${s.option ? escapeHtml(s.option.label) : 'Not sure'}</button></div>
       <div><small>${s.left} of ${methods.length} methods possible</small><div class="meter"><i style="width:${(s.left / methods.length) * 100}%"></i></div>
-        ${count ? `<details><summary>Ruled out ${count}</summary><p>${escape(s.removed.map((m) => m.short ?? m.name).join(', '))}</p></details>` : '<p class="none">Ruled nothing out</p>'}</div>
-      <div><small>${lead}</small><button type="button" class="plain" data-method="${s.leader.id}">${escape(s.leader.name)}</button><p class="none">${s.points} points${level}</p></div></li>`;
+        ${count ? `<details><summary>Ruled out ${count}</summary><p>${escapeHtml(s.removed.map((m) => m.short ?? m.name).join(', '))}</p></details>` : '<p class="none">Ruled nothing out</p>'}</div>
+      <div><small>${lead}</small><button type="button" class="plain" data-method="${s.leader.id}">${escapeHtml(s.leader.name)}</button><p class="none">${s.points} points${level}</p></div></li>`;
   })}</ol>`;
 }
 
@@ -243,13 +243,13 @@ function renderResults() {
       <p class="kind">${bandLabel(best)}, ${best.points} points</p>
       <h2>${heading(best.method.name)}</h2>
       <div class="explain">
-        <div><p class="summary">${escape(best.method.summary)}</p>
-        <p class="how">${escape(best.method.how)}</p></div>
+        <div><p class="summary">${escapeHtml(best.method.summary)}</p>
+        <p class="how">${escapeHtml(best.method.how)}</p></div>
         ${diagram(best.method.id)}
       </div>
       ${methodProfile(best.method)}
       ${verdictNotes(result, remaining(answers))}
-      ${methodBody(best, base ? `<h3>Baseline to beat</h3><p>${escape(base)}</p><p class="base-note">A complex model earns its place only when it clearly outperforms this baseline on the same held-out test.</p>` : '')}
+      ${methodBody(best, base ? `<h3>Baseline to beat</h3><p>${escapeHtml(base)}</p><p class="base-note">A complex model earns its place only when it clearly outperforms this baseline on the same held-out test.</p>` : '')}
     </div></div>
 
     <div class="route"><div class="inner">
@@ -264,10 +264,10 @@ function renderResults() {
         <ul class="rivals">${list(alternatives, (r) => {
           const trade = drawback(r);
           return `<li>
-          <button type="button" data-method="${r.method.id}">${escape(r.method.name)}</button> <small>${bandLabel(r)}, ${r.points} points</small>
+          <button type="button" data-method="${r.method.id}">${escapeHtml(r.method.name)}</button> <small>${bandLabel(r)}, ${r.points} points</small>
           <div class="meter"><i style="width:${Math.max(3, Math.min(100, (r.points / Math.max(best.points, 1)) * 100))}%"></i></div>
-          <p>${escape(r.method.summary)}</p>
-          ${trade ? `<p class="tradeoff"><strong>Main trade-off:</strong> ${escape(trade)}</p>` : ''}</li>`;
+          <p>${escapeHtml(r.method.summary)}</p>
+          ${trade ? `<p class="tradeoff"><strong>Main trade-off:</strong> ${escapeHtml(trade)}</p>` : ''}</li>`;
         })}</ul></div>
       <div><h2>What would change the answer</h2>
         <p class="intro">Single changes to your data, constraints or priorities that would place a different method at the top.</p>
@@ -276,8 +276,8 @@ function renderResults() {
             ? `<ul class="flips">${list(
                 flips,
                 (f) => `<li>
-          <small>${f.question.name}: ${escape(f.option.label)}</small>
-          <button type="button" data-method="${f.method.id}">${escape(f.method.name)}</button></li>`,
+          <small>${f.question.name}: ${escapeHtml(f.option.label)}</small>
+          <button type="button" data-method="${f.method.id}">${escapeHtml(f.method.name)}</button></li>`,
               )}</ul>`
             : '<p>No single change to your circumstances puts another method on top — your core goal and data structure decide this choice.</p>'
         }</div>
@@ -286,7 +286,7 @@ function renderResults() {
     <div class="before"><div class="inner">
       <h2>Before you start</h2>
       <p class="intro">Key methodological, governance and reporting checks tailored to your answers.</p>
-      <ul class="todo">${list(checklist(answers), (c) => `<li>${escape(c.text)}${c.link ? anchor(c.link) : ''}</li>`)}</ul>
+      <ul class="todo">${list(checklist(answers), (c) => `<li>${escapeHtml(c.text)}${c.link ? anchor(c.link) : ''}</li>`)}</ul>
       <div class="keep">
         <button type="button" class="main" data-copy="summary">Copy summary as Markdown</button>
         ${window.top === window.self ? '<button type="button" class="plain" data-copy="link">Copy link to these answers</button>' : ''}
@@ -335,7 +335,7 @@ function renderStatus() {
   const viable = ranked.filter((r) => !r.ruledOut).length;
   $('status').innerHTML =
     answers.goal && next
-      ? `Leading so far: <button type="button" class="plain" data-results>${escape(ranked[0].method.name)}</button> <span class="count">(${viable} of ${methods.length} methods still in contention)</span>`
+      ? `Leading so far: <button type="button" class="plain" data-results>${escapeHtml(ranked[0].method.name)}</button> <span class="count">(${viable} of ${methods.length} methods still in contention)</span>`
       : '';
 }
 
@@ -348,12 +348,12 @@ function showMethod(id) {
     <button type="button" class="plain close" data-close>Close</button>
     <p class="kind">${kind}</p>
     <h2 id="detail-title">${heading(method.name)}</h2>
-    <p class="summary">${escape(method.summary)}</p>
-    <p class="how">${escape(method.how)}</p>
+    <p class="summary">${escapeHtml(method.summary)}</p>
+    <p class="how">${escapeHtml(method.how)}</p>
     ${diagram(method.id)}
     ${methodProfile(method)}
-    ${ruledOut ? `<ul class="notes"><li>${escape(sentence(ruledOut))}</li></ul>` : ''}
-    ${!answers.goal ? `<p class="intro">${escape(family.description)}</p>` : ''}
+    ${ruledOut ? `<ul class="notes"><li>${escapeHtml(sentence(ruledOut))}</li></ul>` : ''}
+    ${!answers.goal ? `<p class="intro">${escapeHtml(family.description)}</p>` : ''}
     ${methodBody(result)}`;
   $('detail').showModal();
   $('detail').scrollTop = 0;
@@ -415,11 +415,11 @@ addEventListener('hashchange', () => {
 $('examples').innerHTML = list(
   examples,
   (e, i) =>
-    `<li><button type="button" data-example="${i}"><b>${escape(e.title)}</b><span>${escape(rank(e.answers)[0].method.name)}</span><small class="takeaway">${escape(e.takeaway)}</small></button></li>`,
+    `<li><button type="button" data-example="${i}"><b>${escapeHtml(e.title)}</b><span>${escapeHtml(rank(e.answers)[0].method.name)}</span><small class="takeaway">${escapeHtml(e.takeaway)}</small></button></li>`,
 );
 $('families-guide').innerHTML = list(
   families,
-  (f) => `<div><dt>${escape(f.name)}</dt><dd>${escape(f.description)}</dd></div>`,
+  (f) => `<div><dt>${escapeHtml(f.name)}</dt><dd>${escapeHtml(f.description)}</dd></div>`,
 );
 
 answers = restore();

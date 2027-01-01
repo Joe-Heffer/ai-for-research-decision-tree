@@ -640,7 +640,7 @@ export const diagrams = {
       const weight = [1, 7, 2.5, 1, 0, 3];
       return (
         words
-          .map((w, i) =>
+          .map((_w, i) =>
             i === 4
               ? ''
               : `<path class="line hi" style="stroke-width:${weight[i]}" d="M${at(4)} 104Q${(at(4) + at(i)) / 2} ${104 - Math.abs(i - 4) * 46} ${at(i)} 104"/>`,

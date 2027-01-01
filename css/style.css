@@ -95,6 +95,7 @@ button {
   white-space: nowrap;
 }
 [hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: the hidden attribute must beat any display rule */
   display: none !important;
 }
 .whole {
@@ -1042,6 +1043,7 @@ details.guide summary {
 dialog {
   width: min(860px, calc(100vw - 24px));
   max-height: calc(100vh - 24px);
+  /* biome-ignore lint/suspicious/noDuplicateProperties: fallback above for browsers without dvh */
   max-height: calc(100dvh - 24px);
   border: 0;
   border-radius: 18px;
