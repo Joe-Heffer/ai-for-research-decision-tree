@@ -1039,6 +1039,64 @@ details.guide summary {
   color: var(--on-forest);
 }
 
+/* ---------- Footer ---------- */
+.foot {
+  background: light-dark(#0a231b, #06140f);
+  color: #d5e8db;
+  padding: clamp(32px, 4vw, 48px) max(4vw, 16px) 20px;
+  font-size: 14.5px;
+}
+.foot :focus-visible {
+  outline-color: var(--blossom);
+}
+.foot-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 28px 56px;
+  padding-bottom: 24px;
+}
+.foot-name {
+  font: 22px / 1.2 var(--display);
+  color: var(--on-forest);
+  margin-bottom: 8px;
+}
+.foot-about {
+  max-width: 46ch;
+}
+.foot h2 {
+  font: 650 12.5px / 1.5 var(--body);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--moss);
+}
+.foot ul {
+  list-style: none;
+  margin-top: 4px;
+}
+.foot a {
+  text-decoration-color: color-mix(in srgb, currentcolor 35%, transparent);
+}
+.foot a:hover {
+  color: var(--on-forest);
+  text-decoration-color: currentcolor;
+}
+.foot nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+}
+.foot-legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding-top: 20px;
+  border-top: 1px solid color-mix(in srgb, var(--on-forest) 18%, transparent);
+  color: var(--moss);
+  font-size: 13.5px;
+}
+
 /* ---------- Method details ---------- */
 dialog {
   width: min(860px, calc(100vw - 24px));
