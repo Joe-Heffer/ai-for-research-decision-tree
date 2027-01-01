@@ -1,4 +1,4 @@
-import { examples } from './data/advice.js';
+import { examples, labelling } from './data/advice.js';
 import { families, methods } from './data/methods.js';
 import { diagram } from './diagrams.js';
 import {
@@ -15,6 +15,7 @@ import {
   rank,
   recommend,
   remaining,
+  skillsHelp,
   toMarkdown,
   toolsFor,
   walk,
@@ -109,12 +110,13 @@ function renderCard() {
     : '';
 
   if (!question) {
-    const { best } = recommend(answers);
+    const { best, labelFirst } = recommend(answers);
+    const title = labelFirst ? labelling.title : `Best fit: ${best.method.name}`;
     $('card').innerHTML = `<div class="done">
       <header><span>All ${total} questions answered</span>${reset}</header>
       <div class="bar"><i style="width:100%"></i></div>
-      <h2 id="question" tabindex="-1">Best fit: ${heading(best.method.name)}</h2>
-      <p>${escapeHtml(best.method.summary)}</p>
+      <h2 id="question" tabindex="-1">${heading(title)}</h2>
+      <p>${escapeHtml(labelFirst ? labelling.summary : best.method.summary)}</p>
       <button type="button" class="main" data-results>Explore the full recommendation${icon('down')}</button>
       ${chosenList(path)}</div>`;
     return;
@@ -187,6 +189,26 @@ function methodBody(result, extra = '') {
   </div>`;
 }
 
+function skillsBlock(method) {
+  const help = skillsHelp(method, answers);
+  if (!help) return '';
+  const item = ([label, url, note]) => `<li>${anchor([label, url])}: ${escapeHtml(note)}</li>`;
+  return `<div class="skills-help"><h3>${icon('skill')}If you lack the skills</h3><p>${escapeHtml(help.text)}</p>
+    <ul class="links">${list([...help.tools, ...help.people], item)}</ul></div>`;
+}
+
+/** Replaces the method profile when labelling has to come before any model. */
+function labelBody(method) {
+  return `<p class="summary">${escapeHtml(labelling.summary)}</p>
+    <div class="columns">
+      <div><h3>${icon('steps')}First steps</h3><ol class="steps">${list(labelling.steps, (s) => `<li>${escapeHtml(s)}</li>`)}</ol></div>
+      <div><h3>${icon('software')}Software</h3><ul class="links">${list(labelling.tools, (t) => `<li>${anchor(t)}</li>`)}</ul></div>
+      <div><h3>Once you have labels</h3><p>With 100 to 1,000 labelled examples, the leading choice would be:</p>
+        <button type="button" class="plain" data-method="${method.id}">${escapeHtml(method.name)}</button></div>
+    </div>
+    ${skillsBlock(method)}`;
+}
+
 function verdictNotes({ best, alternatives, close }, left) {
   const notes = [];
   if (left)
@@ -238,14 +260,19 @@ function renderResults() {
   }
 
   const result = recommend(answers);
-  const { best, alternatives } = result;
+  const { best, alternatives, labelFirst } = result;
   const flips = whatWouldChange(answers);
   const base = baseline(answers);
   const date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
   host.innerHTML = `
     <div class="verdict"><div class="inner">
-      <p class="kind">${bandLabel(best)}, ${best.points} points</p>
+      ${
+        labelFirst
+          ? `<p class="kind">Before choosing a model</p>
+      <h2>${labelling.title}</h2>
+      ${labelBody(labelFirst)}`
+          : `      <p class="kind">${bandLabel(best)}, ${best.points} points</p>
       <h2>${heading(best.method.name)}</h2>
       <div class="explain">
         <div><p class="summary">${escapeHtml(best.method.summary)}</p>
@@ -254,7 +281,9 @@ function renderResults() {
       </div>
       ${methodProfile(best.method)}
       ${verdictNotes(result, remaining(answers))}
-      ${methodBody(best, base ? `<h3>${icon('baseline')}Baseline to beat</h3><p>${escapeHtml(base)}</p><p class="base-note">A complex model earns its place only when it clearly outperforms this baseline on the same held-out test.</p>` : '')}
+      ${skillsBlock(best.method)}
+      ${methodBody(best, base ? `<h3>${icon('baseline')}Baseline to beat</h3><p>${escapeHtml(base)}</p><p class="base-note">A complex model earns its place only when it clearly outperforms this baseline on the same held-out test.</p>` : '')}`
+      }
     </div></div>
 
     <div class="route"><div class="inner">
@@ -265,7 +294,11 @@ function renderResults() {
 
     <div class="others"><div class="inner split">
       <div><h2>Also consider</h2>
-        <p class="intro">Strong alternatives to benchmark alongside the leading choice. Select any method to compare its full profile.</p>
+        ${
+          alternatives.length
+            ? `<p class="intro">Other workable methods to benchmark alongside the leading choice. Select any method to compare its full profile.</p>`
+            : `<p>${labelFirst ? 'Compare methods once you have labelled examples.' : 'No other method fits your answers well enough to suggest.'}</p>`
+        }
         <ul class="rivals">${list(alternatives, (r) => {
           const trade = drawback(r);
           return `<li>
@@ -338,9 +371,10 @@ function renderStatus() {
   const { next } = walk(answers);
   const ranked = rank(answers);
   const viable = ranked.filter((r) => !r.ruledOut).length;
+  const { labelFirst } = next && answers.goal ? recommend(answers) : {};
   $('status').innerHTML =
     answers.goal && next
-      ? `Leading so far: <button type="button" class="plain" data-results>${escapeHtml(ranked[0].method.name)}</button> <span class="count">(${viable} of ${methods.length} methods still in contention)</span>`
+      ? `Leading so far: <button type="button" class="plain" data-results>${escapeHtml(labelFirst ? labelling.title : ranked[0].method.name)}</button> <span class="count">(${viable} of ${methods.length} methods still in contention)</span>`
       : '';
 }
 
