@@ -12,7 +12,10 @@ Answer up to ten questions about your research goal, data, and constraints. The 
 - **Decision trail** showing how each answer narrowed the field
 - **Close alternatives** and the key trade-offs that ranked them lower
 - **Sensitivity check** showing which single change in your constraints would put another method on top
-- **Practical next steps**, including a simple baseline to beat, a pre-flight checklist, and a Markdown summary for grant proposals or methods sections
+- **Action plan** at the top of the result, with a baseline to beat, the first three steps and the main risk
+- **Rough effort** for labelling, computing and staff time
+- **Side-by-side comparison** of the two or three leading methods
+- **Exportable record** with a draft methods paragraph, a link back to the answers, the tool version and a suggested citation, as Markdown or a printed page
 
 It often recommends non-neural methods: small tabular datasets, single time series, and causal questions are usually better served by simpler statistical models.
 
@@ -20,7 +23,7 @@ It often recommends non-neural methods: small tabular datasets, single time seri
 
 Eligible methods start at 50 points. Answers add or subtract points with plain-English reasons, or rule a method out when it cannot match your goal, data, or constraints. Methods are workable from 58 points and a strong fit from 78, with ties broken in favour of the simpler option.
 
-> **Note:** Scores reflect expert judgement based on cited literature and have not been empirically validated against project outcomes. Review recommendations with colleagues before using them for formal advice.
+> **Note:** Scores and effort ranges reflect expert judgement based on cited literature and have not been empirically validated against project outcomes. Review recommendations with colleagues before using them for formal advice.
 
 ## Local development
 
@@ -54,6 +57,8 @@ Content is separated from the application logic:
 | `js/data/questions.js` | Questions, help text, options, and branching logic (keep `key` and `code` unchanged to preserve shared links) |
 | `js/data/methods.js` | Method families, descriptions, scoring rules, software, and reading |
 | `js/data/advice.js` | Baselines, pre-flight checks, and worked examples |
+| `js/data/planning.js` | Data needs, effort ranges, and the main risk for each method |
+| `js/version.js` | Version and citation details (keep the version in step with `package.json`, and raise it when the scoring or advice changes) |
 | `js/diagrams.js` | Captioned diagrams (required for every method) |
 | `js/engine.js` | Scoring, ranking, shared links, and Markdown export |
 | `js/tree.js` / `js/app.js` | Tree visualisation and page UI |

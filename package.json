@@ -1,6 +1,6 @@
 {
   "name": "ai-for-research-decision-tree",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "An interactive tool to help researchers choose a neural network or AI method",
   "license": "MIT",
   "private": true,

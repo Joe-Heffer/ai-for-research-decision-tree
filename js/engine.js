@@ -7,7 +7,9 @@
 
 import { baselines, checks } from './data/advice.js';
 import { methods } from './data/methods.js';
+import { labelling, noLabelling, plans } from './data/planning.js';
 import { questions } from './data/questions.js';
+import { AUTHOR, SITE, TITLE, VERSION, YEAR } from './version.js';
 
 export const START = 50;
 
@@ -36,6 +38,15 @@ const CHANGEABLE = [
 
 const COMPUTE = ['laptop', 'gpu', 'cluster'];
 const SKILLS = ['none', 'code', 'deep'];
+
+export const COMPUTE_LABEL = { laptop: 'Laptop or desktop', gpu: 'One GPU', cluster: 'Several GPUs' };
+export const SKILLS_LABEL = { none: 'No coding needed', code: 'Python or R', deep: 'Neural network training' };
+export const TRANSPARENCY_LABEL = {
+  open: 'Directly readable',
+  partial: 'Partly readable',
+  opaque: 'Opaque (black box)',
+};
+export const UNCERTAINTY_LABEL = { native: 'Built in', addon: 'Needs an extra step', poor: 'Limited by default' };
 
 /** True when every key of the condition matches. An array of conditions matches when any one does. */
 export function matches(condition, answers) {
@@ -146,12 +157,13 @@ function traitReasons(method, answers) {
   return reasons;
 }
 
+/** Reasons marked as standard restate the goal or data, so the methods paragraph leaves them out. */
 function goalReason(method, answers) {
   const points = method.goals[answers.goal];
   const what = getOption('goal', answers.goal).short;
-  if (points >= 8) return { points, text: `Designed for ${what}` };
-  if (points > 0) return { points, text: `Can be adapted for ${what}` };
-  return { points, text: `Rarely the best choice for ${what}` };
+  if (points >= 8) return { points, standard: true, text: `Designed for ${what}` };
+  if (points > 0) return { points, standard: true, text: `Can be adapted for ${what}` };
+  return { points, standard: true, text: `Rarely the best choice for ${what}` };
 }
 
 function dataReason(method, answers) {
@@ -159,9 +171,9 @@ function dataReason(method, answers) {
   const note = method.dataNotes?.[answers.data];
   const what = getOption('data', answers.data).short;
   if (note) return { points, text: note };
-  if (points >= 8) return { points, text: `Well suited to ${what}` };
-  if (points >= 0) return { points, text: `Can work with ${what}` };
-  return { points, text: `Poorly suited to ${what}` };
+  if (points >= 8) return { points, standard: true, text: `Well suited to ${what}` };
+  if (points >= 0) return { points, standard: true, text: `Can work with ${what}` };
+  return { points, standard: true, text: `Poorly suited to ${what}` };
 }
 
 /** Score one method. Returns the total and every reason behind it. */
@@ -277,6 +289,129 @@ export const checklist = (answers) => {
   return checks.filter(([c]) => matches(c, kept)).map(([, text, link]) => ({ text, link }));
 };
 
+/* ---------- Action plan, effort and comparison ---------- */
+
+/** A penalty at least this large is reported next to the main risk. */
+const SERIOUS = -10;
+
+/** The usual way this method goes wrong, and the largest serious penalty from the answers, if any. */
+export function mainRisk({ method, reasons }) {
+  const worst = [...reasons].sort((a, b) => a.points - b.points)[0];
+  return { usual: plans[method.id].risk, yours: worst?.points <= SERIOUS ? sentence(worst.text) : null };
+}
+
+/** What to do first: shown at the top of the results and of the written summary. */
+export const actionPlan = (result, answers) => ({
+  baseline: baseline(answers) ?? 'The simplest method your field already accepts.',
+  steps: result.method.steps.slice(0, 3),
+  risk: mainRisk(result),
+});
+
+/** The fewest examples in each size band. Planning assumes the lower end. */
+const AT_LEAST = { none: 0, tens: 10, hundreds: 100, thousands: 1000, many: 50000 };
+
+const count = (n) => n.toLocaleString('en-GB');
+
+/** Working time in the largest unit that suits it: 7-hour days, 5-day weeks and 44-week years. */
+function workingTime(hours) {
+  const [, unit, size] = [
+    [1540, 'year', 1540],
+    [70, 'week', 35],
+    [14, 'day', 7],
+    [0, 'hour', 1],
+  ].find(([from]) => hours >= from);
+  const n = Math.max(1, Math.round(hours / size));
+  return { n, unit, text: `${count(n)} ${unit}${n === 1 ? '' : 's'}` };
+}
+
+function timeRange(low, high) {
+  const a = workingTime(low);
+  const b = workingTime(high);
+  if (high < 1) return 'Under an hour';
+  if (low < 1) return `Up to ${b.text}`;
+  if (a.text === b.text) return `About ${b.text}`;
+  return `Roughly ${a.unit === b.unit ? count(a.n) : a.text} to ${b.text}`;
+}
+
+function labellingEffort(method, answers) {
+  const minutes = labelling.find(([c]) => matches(c, answers))?.[1];
+  const wanted = plans[method.id].labels;
+  if (!minutes || !wanted) return { value: 'None by hand', note: noLabelling.find(([c]) => matches(c, answers))[1] };
+
+  const have = AT_LEAST[answers.size] ?? 0;
+  const [low, high] = wanted.map((n) => Math.max(0, n - have));
+  if (!high)
+    return {
+      value: 'No more needed',
+      note: 'Your existing labels should be enough. Check their quality and keep some aside for testing.',
+    };
+  return {
+    value: low ? `${count(low)} to ${count(high)} more items` : `Up to ${count(high)} more items`,
+    note: `${timeRange((low * minutes[0]) / 60, (high * minutes[1]) / 60)} for one person${
+      have ? `, if you already have ${count(have)}` : ', starting from none'
+    }. Add time for a second person to label a shared subset.`,
+  };
+}
+
+/** Rough ranges for labelling, computing and staff time. Each has a value and a note. */
+export function effortFor(method, rawAnswers) {
+  const { answers } = walk(rawAnswers);
+  const plan = plans[method.id];
+
+  const inHouse = method.hosted && answers.privacy === 'restricted';
+  const short = answers.compute && COMPUTE.indexOf(method.compute) > COMPUTE.indexOf(answers.compute);
+  const computeNotes = [];
+  if (inHouse) computeNotes.push('An open-weight model inside a secure environment usually needs its own GPU.');
+  else if (method.hosted) computeNotes.push('Cost a pilot of 50 items and multiply.');
+  if (short) computeNotes.push('This is more computing than you said you have.');
+  if (!computeNotes.length)
+    computeNotes.push(`Comfortable minimum: ${COMPUTE_LABEL[method.compute].toLowerCase().replace('gpu', 'GPU')}.`);
+
+  const gap = answers.skills ? Math.max(0, SKILLS.indexOf(method.skills) - SKILLS.indexOf(answers.skills)) : 0;
+  const [low, high] = plan.weeks;
+  const upper = Math.ceil(high * (1 + gap / 2));
+  const staffNotes = [
+    gap
+      ? 'The upper figure includes time to learn skills your team does not have yet.'
+      : 'Assumes someone who already has the skills.',
+    'Excludes labelling and data collection.',
+  ];
+  if (answers.privacy === 'restricted') staffNotes.push('Allow extra weeks for approvals in your secure environment.');
+
+  return {
+    labelling: labellingEffort(method, answers),
+    compute: {
+      value: inHouse ? 'Tens of GPU hours, depending on the number of items' : plan.compute,
+      note: computeNotes.join(' '),
+    },
+    staff: { value: `${low} to ${upper} weeks full-time`, note: staffNotes.join(' ') },
+  };
+}
+
+/** The leading method beside its closest one or two alternatives, as rows of a table. */
+export function compareMethods(rawAnswers) {
+  const { answers } = walk(rawAnswers);
+  const { best, alternatives } = recommend(answers);
+  const results = [best, ...alternatives.slice(0, 2)];
+  const efforts = results.map((r) => effortFor(r.method, answers));
+  const row = (name, cell) => ({ name, cells: results.map(cell) });
+  return {
+    results,
+    rows: [
+      row('Fit', (r) => BANDS.find((b) => b.id === r.band).label),
+      row('Data needed', (r) => plans[r.method.id].needs),
+      row('Skills', (r) => SKILLS_LABEL[r.method.skills]),
+      row('Computing', (r) => COMPUTE_LABEL[r.method.compute]),
+      row('Interpretability', (r) => TRANSPARENCY_LABEL[r.method.transparency]),
+      row('Uncertainty estimates', (r) => UNCERTAINTY_LABEL[r.method.uncertainty]),
+      row('Labelling effort', (_, i) => efforts[i].labelling.value),
+      row('Computing effort', (_, i) => efforts[i].compute.value),
+      row('Staff time', (_, i) => efforts[i].staff.value),
+      row('Main risk', (r) => plans[r.method.id].risk),
+    ],
+  };
+}
+
 /* ---------- Shared links ---------- */
 
 /** Encode answers as letters, digits and hyphens, for example "a-gc-di-n3". A skipped question ends in "z". */
@@ -307,29 +442,171 @@ export function decode(hash) {
 /* ---------- Written summary ---------- */
 
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
-const sentence = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
+/* A function declaration, because mainRisk above uses it too. */
+function sentence(text) {
+  return /[.!?]$/.test(text) ? text : `${text}.`;
+}
 
-/** A Markdown record of the answers and the reasoning, for a proposal, methods section or data plan. */
-export function toMarkdown(rawAnswers, date) {
+/** The address that reopens these answers. */
+export const linkTo = (answers, site = SITE) => `${site}#${encode(answers)}`;
+
+/** A reference for the tool itself, in Harvard style. */
+export const citation = (date) =>
+  `${AUTHOR} (${YEAR}) ${TITLE} (version ${VERSION}) [Web application]. Available at: ${SITE} (Accessed: ${date}).`;
+
+/** Turns advice addressed to the reader into the project team’s own words. */
+const ours = (text) =>
+  text
+    .replace(/\bgiving you\b/g, 'giving us')
+    .replace(/\byours\b/g, 'ours')
+    .replace(/\bYour\b/g, 'Our')
+    .replace(/\byour\b/g, 'our')
+    .replace(/\byou\b/g, 'we');
+
+/** Lower-case the first letter, unless the word is an acronym such as PCA. */
+const lowerFirst = (text) => (/^[A-Z](?:[a-z]| )/.test(text) ? text[0].toLowerCase() + text.slice(1) : text);
+
+const UNITS = {
+  optimise: 'trials',
+  simulate: 'simulation runs or measurements',
+  forecast: 'past observations',
+  explain: 'independent observations',
+  extract: 'documents already coded or checked',
+  explore: 'items',
+  generate: 'examples',
+};
+
+const UNCERTAINTY_PLAN = {
+  native: 'The method reports its own uncertainty, and we will check that those estimates are well calibrated.',
+  addon: 'The method does not report uncertainty by default, so we will estimate it in a separate step.',
+  poor: 'The method gives limited information about its own uncertainty, so we will measure error rates directly on checked examples.',
+};
+
+const PRIVACY_PLAN = {
+  institution: 'Data will be processed only on systems approved by our institution.',
+  restricted: 'Data will stay inside a secure research environment.',
+};
+
+/** A short first draft for a methods section or grant application, meant to be edited. */
+export function methodsParagraph(rawAnswers) {
+  const { answers } = walk(rawAnswers);
+  const { best, alternatives } = recommend(answers);
+  const { method } = best;
+  const goal = getOption('goal', answers.goal).short;
+  const data = getOption('data', answers.data)?.short;
+  const join = { generate: 'in the form of', convert: 'starting from' }[answers.goal] ?? 'using';
+  const text = [`We plan to use ${plans[method.id].phrase} for ${goal}${data ? `, ${join} ${data}` : ''}.`];
+
+  if (answers.size) {
+    const unit = UNITS[answers.goal] ?? 'labelled examples';
+    const amount = getOption('size', answers.size).short.replace('examples', unit);
+    text.push(answers.goal === 'optimise' ? `Our budget allows ${amount}.` : `We currently have ${amount}.`);
+  }
+
+  const reasons = best.reasons
+    .filter((r) => r.points > 0 && !r.standard)
+    .sort((a, b) => b.points - a.points)
+    .slice(0, 2)
+    .map((r) => lowerFirst(ours(r.text)).replace(/\.$/, ''));
+  if (reasons.length) text.push(`The main considerations in its favour were as follows: ${reasons.join('; ')}.`);
+
+  const others = alternatives
+    .filter((r) => r.band !== 'weak')
+    .slice(0, 2)
+    .map((r) => plans[r.method.id].phrase);
+  if (others.length === 1) text.push(`The closest alternative was ${others[0]}.`);
+  if (others.length === 2) text.push(`The closest alternatives were ${others.join(', and ')}.`);
+
+  text.push(
+    `We will compare the results with this baseline: ${lowerFirst(ours(actionPlan(best, answers).baseline))}`,
+    UNCERTAINTY_PLAN[method.uncertainty],
+    `We have identified one main risk. ${ours(plans[method.id].risk)}`,
+  );
+  if (PRIVACY_PLAN[answers.privacy]) text.push(PRIVACY_PLAN[answers.privacy]);
+  text.push(`We used the ${TITLE} (version ${VERSION}) to structure this choice.`);
+  return text.join(' ');
+}
+
+/** Why the draft paragraph may not be ready to use, if there is a reason. */
+export function draftWarning(rawAnswers) {
+  if (recommend(rawAnswers).best.band === 'weak')
+    return 'No method fits these answers well, so do not use this paragraph until you have dealt with the penalties.';
+  if (remaining(rawAnswers)) return 'Some questions are unanswered, so this paragraph may change.';
+  return null;
+}
+
+/**
+ * A Markdown record of the answers and the reasoning, for a proposal, methods section or data plan.
+ * `site` is the address of the page, so that the link reopens the copy of the tool that was used.
+ */
+export function toMarkdown(rawAnswers, date, site = SITE) {
   const { answers, path, next } = walk(rawAnswers);
   const { best, alternatives } = recommend(answers);
   const flips = whatWouldChange(answers);
+  const plan = actionPlan(best, answers);
+  const effort = effortFor(best.method, answers);
+  const table = compareMethods(answers);
+  const warning = draftWarning(answers);
   const band = (r) => BANDS.find((b) => b.id === r.band).label.toLowerCase();
   const link = ([label, url]) => (url ? `[${label}](${url})` : label);
+  const tableRow = (cells) => `| ${cells.join(' | ')} |`;
   const lines = [
     '# Choice of AI method',
     '',
-    `Recorded on ${date}.${next ? ' Some questions were left unanswered, so this summary is provisional.' : ''}`,
+    `Recorded on ${date} with the ${TITLE}, version ${VERSION}.${next ? ' Some questions were left unanswered, so this summary is provisional.' : ''}`,
     '',
+    `Check or change these answers: <${linkTo(answers, site)}>`,
+    '',
+    `## Recommended: ${best.method.name}`,
+    '',
+    `${best.method.summary} (${band(best)})`,
+    '',
+    '### Baseline to beat',
+    '',
+    plan.baseline,
+    '',
+    'A complex model only earns its extra cost and complexity when it beats a simple baseline on the same held-out test.',
+    '',
+    '### First steps',
+    '',
+    ...plan.steps.map((s, i) => `${i + 1}. ${s}`),
+    '',
+    '### Main risk',
+    '',
+    plan.risk.usual,
+    ...(plan.risk.yours ? ['', `From our answers: ${plan.risk.yours}`] : []),
+    '',
+    '### Rough effort',
+    '',
+    `* **Labelling:** ${effort.labelling.value}. ${effort.labelling.note}`,
+    `* **Computing:** ${effort.compute.value}. ${effort.compute.note}`,
+    `* **Staff time:** ${effort.staff.value}. ${effort.staff.note}`,
+    '',
+    'These ranges are expert judgement. Replace them with figures from a pilot before setting a budget.',
+    '',
+    '## Draft methods paragraph',
+    '',
+    `Edit this before use.${warning ? ` ${warning}` : ''}`,
+    '',
+    `> ${methodsParagraph(answers)}`,
+    '',
+    ...(table.results.length > 1
+      ? [
+          '## Candidates compared',
+          '',
+          tableRow(['', ...table.results.map((r) => r.method.name)]),
+          tableRow(['---', ...table.results.map(() => '---')]),
+          ...table.rows.map((r) => tableRow([`**${r.name}**`, ...r.cells])),
+          '',
+        ]
+      : []),
     '## Our situation',
     '',
     ...path.map(
       (q) => `* **${q.name}:** ${answers[q.id] === null ? 'Not sure' : getOption(q.id, answers[q.id]).label}`,
     ),
     '',
-    `## Recommended: ${best.method.name}`,
-    '',
-    `${best.method.summary} (${band(best)})`,
+    '## Why this method',
     '',
     best.method.how,
     '',
@@ -339,16 +616,16 @@ export function toMarkdown(rawAnswers, date) {
     '',
     best.method.avoid,
     '',
-    '### First steps',
-    '',
-    ...best.method.steps.map((s, i) => `${i + 1}. ${s}`),
-    '',
     `Software: ${toolsFor(best.method, answers).map(link).join(', ')}`,
     '',
-    '## Also consider',
-    '',
-    ...alternatives.map((r) => `* **${r.method.name}** (${band(r)}). ${r.method.summary}`),
-    '',
+    ...(alternatives.length
+      ? [
+          '## Also consider',
+          '',
+          ...alternatives.map((r) => `* **${r.method.name}** (${band(r)}). ${r.method.summary}`),
+          '',
+        ]
+      : []),
     ...(flips.length
       ? [
           '## What would change this choice',
@@ -357,12 +634,6 @@ export function toMarkdown(rawAnswers, date) {
           '',
         ]
       : []),
-    '## Baseline to beat',
-    '',
-    baseline(answers) ?? 'The simplest method your field already accepts.',
-    '',
-    'A complex model only earns its extra cost and complexity when it beats a simple baseline on the same held-out test.',
-    '',
     '## Before we start',
     '',
     ...checklist(answers).map((c) => `* ${c.text}${c.link ? ` See ${link(c.link)}.` : ''}`),
@@ -371,7 +642,11 @@ export function toMarkdown(rawAnswers, date) {
     '',
     ...best.method.reading.map((r) => `* ${link(r)}`),
     '',
-    'The scoring weights reflect expert judgement informed by the cited literature rather than empirical calibration. Treat this record as a structured starting point for review.',
+    '## How to cite the tool',
+    '',
+    citation(date),
+    '',
+    'The scoring weights reflect expert judgement informed by the cited literature rather than empirical calibration. Treat this record as a structured starting point for review. The link opens the current version of the tool, which may score these answers differently from the version recorded here.',
     '',
   ];
   return lines.join('\n');
