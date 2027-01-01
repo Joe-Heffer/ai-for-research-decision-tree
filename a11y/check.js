@@ -25,6 +25,16 @@ const states = [
   { name: 'part way through', hash: partial, ready: '#status button' },
   { name: 'full recommendation', hash: answered, ready: '.verdict' },
   {
+    name: 'tree',
+    hash: partial,
+    ready: '.tree button',
+    act: async (page) => {
+      /* The tree starts hidden on a narrow screen. */
+      const link = page.getByRole('button', { name: 'Show the tree' });
+      if (await link.isVisible()) await link.click();
+    },
+  },
+  {
     name: 'revising an answer',
     hash: answered,
     ready: '.options [aria-pressed="true"]',

@@ -432,6 +432,13 @@ $('skip-tree').addEventListener('click', () => {
   const target = $('results').hidden ? document.querySelector('.about summary') : $('results');
   target.focus();
 });
+/* The tree draws itself once it has a width. */
+$('show-tree').addEventListener('click', () => {
+  const button = $('show-tree');
+  const shown = button.parentElement.classList.toggle('shown');
+  button.setAttribute('aria-expanded', shown);
+  button.textContent = shown ? 'Hide the tree' : 'Show the tree';
+});
 $('toggle-out').addEventListener('click', () => {
   showOut = !showOut;
   renderTree();

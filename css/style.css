@@ -347,6 +347,9 @@ h1 {
   flex-direction: column;
   position: relative;
 }
+.show-tree {
+  display: none;
+}
 .skip {
   position: absolute;
   top: 0;
@@ -1215,6 +1218,17 @@ details.fold {
     display: inline-block;
   }
   .options:not(.hints) small {
+    display: none;
+  }
+  .show-tree {
+    display: block;
+    order: -2;
+    align-self: start;
+    margin-bottom: 16px;
+    color: var(--blossom);
+    font-weight: 650;
+  }
+  .canopy:not(.shown) > :not(.show-tree) {
     display: none;
   }
 }
