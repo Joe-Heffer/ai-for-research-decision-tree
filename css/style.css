@@ -1349,12 +1349,10 @@ dialog .columns {
   .compare table {
     min-width: 0;
     font-size: 9pt;
+    break-inside: avoid;
   }
   .scroll {
     overflow: visible;
-  }
-  .compare :is(thead td, tbody th) {
-    position: static;
   }
   .results button {
     text-decoration: none;
