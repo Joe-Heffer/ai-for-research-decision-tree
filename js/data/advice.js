@@ -81,7 +81,7 @@ export const checks = [
   ],
   [
     { goal: ['classify', 'regress'], size: ['tens', 'hundreds'] },
-    'Use repeated, nested cross-validation (keeping hyperparameter tuning inside an inner loop) and report uncertainty intervals — a single split of a small dataset fluctuates wildly.',
+    'Use repeated, nested cross-validation (keeping preprocessing and hyperparameter tuning inside each training fold) and report uncertainty intervals — a single split of a small dataset fluctuates wildly.',
   ],
   [
     { goal: ['classify', 'locate', 'extract'], size: ['none', 'tens'] },
