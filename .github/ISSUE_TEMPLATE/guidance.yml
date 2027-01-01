@@ -1,0 +1,26 @@
+name: Correct the guidance
+description: A recommendation, score, explanation or reference looks wrong or out of date
+body:
+  - type: textarea
+    id: concern
+    attributes:
+      label: What looks wrong?
+      description: Name the method or question, and quote the wording if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: What should it say or recommend instead?
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Papers, benchmarks or your own experience. Scores reflect expert judgement, so say which this is.
+  - type: input
+    id: link
+    attributes:
+      label: Link to your answers
+      description: Copy the address from your browser. It records your answers, so leave it out if they are sensitive.
