@@ -9,6 +9,7 @@ import {
   checklist,
   citation,
   compareMethods,
+  correctionUrl,
   decode,
   draftWarning,
   effortFor,
@@ -20,6 +21,7 @@ import {
   rank,
   recommend,
   remaining,
+  reviewNote,
   skillsHelp,
   toMarkdown,
   walk,
@@ -375,6 +377,22 @@ test('only missing labels can rule every method out, and there is always a way f
   };
   visit({});
   assert.ok(found > 0);
+});
+
+test('review notes never imply a review that was not recorded', () => {
+  assert.equal(reviewNote({}), 'Not yet reviewed.');
+  assert.equal(
+    reviewNote({ reviewed: { date: '2026-03-05', by: 'A. Reviewer' } }),
+    'Last reviewed on 5 March 2026 by A. Reviewer.',
+  );
+});
+
+test('a correction link names the method and nothing else', () => {
+  const url = new URL(correctionUrl({ id: 'glm', name: 'Regression models' }));
+  assert.equal(url.pathname, '/Joe-Heffer/ai-for-research-decision-tree/issues/new');
+  assert.equal(url.searchParams.get('title'), 'Correction: Regression models');
+  assert.equal(url.searchParams.get('template'), 'guidance.yml');
+  assert.match(url.searchParams.get('concern'), /`glm`/);
 });
 
 const noLabels = { goal: 'classify', data: 'table', size: 'none', compute: 'laptop', skills: 'none' };

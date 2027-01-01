@@ -508,6 +508,28 @@ function sentence(text) {
   return /[.!?]$/.test(text) ? text : `${text}.`;
 }
 
+/** Who last checked a method and when, or that nobody has yet. */
+export function reviewNote({ reviewed }) {
+  if (!reviewed) return 'Not yet reviewed.';
+  const date = new Date(reviewed.date).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  return `Last reviewed on ${date} by ${reviewed.by}.`;
+}
+
+/** A new GitHub issue about one method. It carries nothing about the reader’s answers. */
+export function correctionUrl({ id, name }) {
+  const query = new URLSearchParams({
+    template: 'guidance.yml',
+    title: `Correction: ${name}`,
+    concern: `Method: ${name} (\`${id}\`)\n\n`,
+  });
+  return `https://github.com/Joe-Heffer/ai-for-research-decision-tree/issues/new?${query}`;
+}
+
 /** The address that reopens these answers. */
 export const linkTo = (answers, site = SITE) => `${site}#${encode(answers)}`;
 
@@ -615,6 +637,9 @@ const checkLines = (answers) => [
   '',
 ];
 
+const reviewLine = (method) =>
+  `${method.name}: ${reviewNote(method).replace(/^./, (c) => c.toLowerCase())} Scores are expert judgement and have not been empirically validated.`;
+
 function skillsLines(method, answers) {
   const help = skillsHelp(method, answers);
   if (!help) return [];
@@ -648,6 +673,8 @@ function labelFirstLines(target, answers, path) {
     '',
     `* **Labelling:** ${goal.value}. ${goal.note}`,
     `* **Method to plan for:** ${target.method.name}. ${labelTarget(target)}`,
+    '',
+    reviewLine(target.method),
     '',
     ...skillsLines(target.method, answers),
     ...situationLines(answers, path),
@@ -713,6 +740,8 @@ function methodLines(answers, path) {
     '## Why this method',
     '',
     best.method.how,
+    '',
+    reviewLine(best.method),
     '',
     ...best.reasons.filter((r) => r.points).map((r) => `* ${signed(r.points)}: ${sentence(r.text)}`),
     '',
