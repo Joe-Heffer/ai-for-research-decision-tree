@@ -28,7 +28,12 @@ const states = [
     name: 'revising an answer',
     hash: answered,
     ready: '.options [aria-pressed="true"]',
-    act: (page) => page.click('#card [data-open]'),
+    act: async (page) => {
+      /* The answers start folded on a narrow screen. */
+      const folded = page.locator('#card .chosen summary');
+      if (await folded.isVisible()) await folded.click();
+      await page.click('#card [data-open]');
+    },
   },
   {
     name: 'method details',
