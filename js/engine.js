@@ -5,9 +5,9 @@
  * skipped is stored as null, which counts as answered but matches no rule.
  */
 
-import { questions } from './data/questions.js';
-import { methods } from './data/methods.js';
 import { baselines, checks } from './data/advice.js';
+import { methods } from './data/methods.js';
+import { questions } from './data/questions.js';
 
 export const START = 50;
 
@@ -22,7 +22,17 @@ export const BANDS = [
 export const CLOSE = 6;
 
 /** Questions whose answers describe circumstances that could change. */
-const CHANGEABLE = ['size', 'pretrained', 'unlabelled', 'physics', 'explanation', 'stakes', 'privacy', 'compute', 'skills'];
+const CHANGEABLE = [
+  'size',
+  'pretrained',
+  'unlabelled',
+  'physics',
+  'explanation',
+  'stakes',
+  'privacy',
+  'compute',
+  'skills',
+];
 
 const COMPUTE = ['laptop', 'gpu', 'cluster'];
 const SKILLS = ['none', 'code', 'deep'];
@@ -86,32 +96,52 @@ function traitReasons(method, answers) {
 
   const computeGap = COMPUTE.indexOf(method.compute) - COMPUTE.indexOf(answers.compute);
   if (answers.compute && computeGap > 0) {
-    add(computeGap === 1 ? -12 : -22, method.compute === 'cluster'
-      ? 'Training typically requires multiple GPUs'
-      : 'Usually requires a dedicated GPU');
+    add(
+      computeGap === 1 ? -12 : -22,
+      method.compute === 'cluster' ? 'Training typically requires multiple GPUs' : 'Usually requires a dedicated GPU',
+    );
   }
 
   const skillsGap = SKILLS.indexOf(method.skills) - SKILLS.indexOf(answers.skills);
   if (answers.skills && skillsGap > 0) {
-    add(skillsGap === 1 ? -10 : -20, method.skills === 'deep'
-      ? 'Typically requires experience training and debugging neural networks'
-      : 'Needs someone comfortable writing Python or R');
+    add(
+      skillsGap === 1 ? -10 : -20,
+      method.skills === 'deep'
+        ? 'Typically requires experience training and debugging neural networks'
+        : 'Needs someone comfortable writing Python or R',
+    );
   }
 
   const explanation = {
-    full: { open: [10, 'Inherently readable — you can inspect and publish the whole model'], partial: [-10, 'Only partly readable without post-hoc approximations'], opaque: [-25, 'Opaque by design, so it cannot explain each prediction directly'] },
-    drivers: { open: [6, 'Shows directly which inputs drive each prediction'], partial: [3, 'Can rank which inputs mattered most'], opaque: [-8, 'Identifying main drivers relies on approximate post-hoc methods'] },
+    full: {
+      open: [10, 'Inherently readable — you can inspect and publish the whole model'],
+      partial: [-10, 'Only partly readable without post-hoc approximations'],
+      opaque: [-25, 'Opaque by design, so it cannot explain each prediction directly'],
+    },
+    drivers: {
+      open: [6, 'Shows directly which inputs drive each prediction'],
+      partial: [3, 'Can rank which inputs mattered most'],
+      opaque: [-8, 'Identifying main drivers relies on approximate post-hoc methods'],
+    },
   }[answers.explanation]?.[method.transparency];
   if (explanation) add(...explanation);
 
   const uncertainty = {
-    high: { native: [8, 'Reports built-in uncertainty estimates, which matter when mistakes carry real harm'], poor: [-10, 'Does not provide well-calibrated uncertainty estimates by default'] },
-    medium: { native: [3, 'Provides built-in uncertainty estimates'], poor: [-4, 'Does not provide well-calibrated uncertainty estimates by default'] },
+    high: {
+      native: [8, 'Reports built-in uncertainty estimates, which matter when mistakes carry real harm'],
+      poor: [-10, 'Does not provide well-calibrated uncertainty estimates by default'],
+    },
+    medium: {
+      native: [3, 'Provides built-in uncertainty estimates'],
+      poor: [-4, 'Does not provide well-calibrated uncertainty estimates by default'],
+    },
   }[answers.stakes]?.[method.uncertainty];
   if (uncertainty) add(...uncertainty);
 
-  if (method.hosted && answers.privacy === 'institution') add(-4, 'Usually hosted externally — requires either an approved contract or an open-weight model run in-house');
-  if (method.hosted && answers.privacy === 'restricted') add(-12, 'Must run as an open-weight model installed inside your secure environment');
+  if (method.hosted && answers.privacy === 'institution')
+    add(-4, 'Usually hosted externally — requires either an approved contract or an open-weight model run in-house');
+  if (method.hosted && answers.privacy === 'restricted')
+    add(-12, 'Must run as an open-weight model installed inside your secure environment');
 
   return reasons;
 }
@@ -138,8 +168,10 @@ function dataReason(method, answers) {
 export function score(method, answers) {
   const ruledOut = (why) => ({ method, points: 0, band: 'out', ruledOut: why, reasons: [] });
 
-  if (answers.goal && !(answers.goal in method.goals)) return ruledOut(`Not designed for ${getOption('goal', answers.goal).short}`);
-  if (answers.data && !(answers.data in method.data)) return ruledOut(`Does not work with ${getOption('data', answers.data).short}`);
+  if (answers.goal && !(answers.goal in method.goals))
+    return ruledOut(`Not designed for ${getOption('goal', answers.goal).short}`);
+  if (answers.data && !(answers.data in method.data))
+    return ruledOut(`Does not work with ${getOption('data', answers.data).short}`);
   for (const [condition, why] of method.never ?? []) {
     if (matches(condition, answers)) return ruledOut(why);
   }
@@ -165,9 +197,9 @@ export function rank(rawAnswers) {
   const { answers } = walk(rawAnswers);
   return methods
     .map((m) => score(m, answers))
-    .sort((a, b) => Boolean(a.ruledOut) - Boolean(b.ruledOut)
-      || b.points - a.points
-      || effort(a.method) - effort(b.method));
+    .sort(
+      (a, b) => Boolean(a.ruledOut) - Boolean(b.ruledOut) || b.points - a.points || effort(a.method) - effort(b.method),
+    );
 }
 
 /** What the results page shows at the top. */
@@ -251,7 +283,9 @@ export const checklist = (answers) => {
 export function encode(rawAnswers) {
   const { answers, path } = walk(rawAnswers);
   if (!path.length) return '';
-  return ['a', ...path.map((q) => q.key + (answers[q.id] === null ? 'z' : getOption(q.id, answers[q.id]).code))].join('-');
+  return ['a', ...path.map((q) => q.key + (answers[q.id] === null ? 'z' : getOption(q.id, answers[q.id]).code))].join(
+    '-',
+  );
 }
 
 /** The reverse of encode. Anything unrecognised is ignored. */
@@ -289,7 +323,9 @@ export function toMarkdown(rawAnswers, date) {
     '',
     '## Our situation',
     '',
-    ...path.map((q) => `* **${q.name}:** ${answers[q.id] === null ? 'Not sure' : getOption(q.id, answers[q.id]).label}`),
+    ...path.map(
+      (q) => `* **${q.name}:** ${answers[q.id] === null ? 'Not sure' : getOption(q.id, answers[q.id]).label}`,
+    ),
     '',
     `## Recommended: ${best.method.name}`,
     '',
@@ -313,12 +349,14 @@ export function toMarkdown(rawAnswers, date) {
     '',
     ...alternatives.map((r) => `* **${r.method.name}** (${band(r)}). ${r.method.summary}`),
     '',
-    ...(flips.length ? [
-      '## What would change this choice',
-      '',
-      ...flips.map((f) => `* **${f.question.name}:** ${f.option.label} → ${f.method.name}`),
-      '',
-    ] : []),
+    ...(flips.length
+      ? [
+          '## What would change this choice',
+          '',
+          ...flips.map((f) => `* **${f.question.name}:** ${f.option.label} → ${f.method.name}`),
+          '',
+        ]
+      : []),
     '## Baseline to beat',
     '',
     baseline(answers) ?? 'The simplest method your field already accepts.',

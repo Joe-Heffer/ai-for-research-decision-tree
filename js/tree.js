@@ -67,18 +67,31 @@ export function drawTree(host, { results, started, showOut }, onSelect) {
   if (!width) return;
   host.replaceChildren();
   const panel = host.parentElement;
-  const space = panel.clientHeight - [...panel.children].reduce((sum, el) => sum + (getComputedStyle(el).position === 'absolute' ? 0 : el.offsetHeight + parseFloat(getComputedStyle(el).marginBottom)), 0);
+  const space =
+    panel.clientHeight -
+    [...panel.children].reduce(
+      (sum, el) =>
+        sum +
+        (getComputedStyle(el).position === 'absolute'
+          ? 0
+          : el.offsetHeight + parseFloat(getComputedStyle(el).marginBottom)),
+      0,
+    );
   const wide = width >= 600;
   const bestId = started ? results[0].method.id : null;
   const order = new Map(results.map((r, i) => [r.method.id, i]));
-  const byFamily = (id) => results
-    .filter((r) => r.method.family === id && (showOut || wide || r.band !== 'out'))
-    .sort((a, b) => (wide ? 0 : order.get(a.method.id) - order.get(b.method.id)));
+  const byFamily = (id) =>
+    results
+      .filter((r) => r.method.family === id && (showOut || wide || r.band !== 'out'))
+      .sort((a, b) => (wide ? 0 : order.get(a.method.id) - order.get(b.method.id)));
 
   /* Keep each family in its written order when there is room, so that methods stay put. */
   const fixed = (id) => byFamily(id).sort((a, b) => (wide ? a.index - b.index : 0));
   const sides = wide
-    ? [{ side: -1, ...stack(LEFT, fixed) }, { side: 1, ...stack(RIGHT, fixed) }]
+    ? [
+        { side: -1, ...stack(LEFT, fixed) },
+        { side: 1, ...stack(RIGHT, fixed) },
+      ]
     : [{ side: 1, ...stack([...RIGHT, ...LEFT], fixed) }];
 
   const crown = Math.max(...sides.map((s) => s.height));
@@ -103,10 +116,14 @@ export function drawTree(host, { results, started, showOut }, onSelect) {
       const fork = cx + side * reach(middle) * 0.4;
       const join = Math.min(middle + 62, crown + 24);
       top = Math.min(top, join);
-      shapes.push(`<path class="branch${living ? '' : ' out'}" stroke-width="${living ? 3 + living * 0.9 : 2}" d="M${cx} ${join}C${cx + side * 4} ${middle + 18} ${fork - side * 26} ${middle + 4} ${fork} ${middle}"/>`);
+      shapes.push(
+        `<path class="branch${living ? '' : ' out'}" stroke-width="${living ? 3 + living * 0.9 : 2}" d="M${cx} ${join}C${cx + side * 4} ${middle + 18} ${fork - side * 26} ${middle + 4} ${fork} ${middle}"/>`,
+      );
 
       const place = (x) => (side < 0 ? `right:${width - x + 16}px` : `left:${x + 16}px`);
-      labels.push(`<span class="family ${side < 0 ? 'left' : ''}" style="top:${header + shift - ROW / 2}px;${side < 0 ? `right:${width - cx - side * reach(header + shift) + 20}px` : `left:${cx + reach(header + shift) + 20}px`}">${family.short ?? family.name}</span>`);
+      labels.push(
+        `<span class="family ${side < 0 ? 'left' : ''}" style="top:${header + shift - ROW / 2}px;${side < 0 ? `right:${width - cx - side * reach(header + shift) + 20}px` : `left:${cx + reach(header + shift) + 20}px`}">${family.short ?? family.name}</span>`,
+      );
 
       rows.forEach(({ result }, i) => {
         const y = ys[i];
@@ -115,10 +132,14 @@ export function drawTree(host, { results, started, showOut }, onSelect) {
         const thick = out ? 1.2 : Math.max(1.6, Math.min(5, result.points / 20));
         const best = result.method.id === bestId;
         const fresh = started && result.band !== previous[result.method.id];
-        shapes.push(`<path class="branch${out ? ' out' : ''}" stroke-width="${thick}" d="M${fork} ${middle}C${fork + side * 22} ${middle} ${x - side * 30} ${y} ${x} ${y}"/>`);
+        shapes.push(
+          `<path class="branch${out ? ' out' : ''}" stroke-width="${thick}" d="M${fork} ${middle}C${fork + side * 22} ${middle} ${x - side * 30} ${y} ${x} ${y}"/>`,
+        );
         shapes.push(tip(result, x, y, side, { started, best, fresh }));
         const band = started ? `<i class="hidden">, ${best ? 'best fit' : BAND_TEXT[result.band]}</i>` : '';
-        labels.push(`<button type="button" data-method="${result.method.id}" class="${side < 0 ? 'left ' : ''}${started ? result.band : ''}${best ? ' best' : ''}" style="top:${y - ROW / 2}px;${place(x)}">${result.method.short ?? result.method.name}${band}</button>`);
+        labels.push(
+          `<button type="button" data-method="${result.method.id}" class="${side < 0 ? 'left ' : ''}${started ? result.band : ''}${best ? ' best' : ''}" style="top:${y - ROW / 2}px;${place(x)}">${result.method.short ?? result.method.name}${band}</button>`,
+        );
       });
     }
   }

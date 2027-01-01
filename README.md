@@ -26,7 +26,7 @@ Then open <http://localhost:8000>.
 
 ### GitHub Pages
 
-The workflow in `.github/workflows/pages.yml` runs the tests and publishes the site whenever `main` changes. It publishes `index.html`, `css`, `js` and `assets`, so add any new top-level site folder to the workflow.
+The workflow in `.github/workflows/pages.yml` lints, runs the tests and publishes the site whenever `main` changes. It publishes `index.html`, `css`, `js` and `assets`, so add any new top-level site folder to the workflow.
 
 Before the first deployment, go to **Settings → Pages** and set **Source** to **GitHub Actions**. A private repository needs a paid GitHub plan to use Pages, and the published site is usually public even when the repository is private.
 
@@ -67,6 +67,19 @@ npm test
 ```
 
 They check that the data files are consistent, that every method has a diagram, that every combination of goal and data leads to a recommendation, and that about 40 described projects get the method a knowledgeable colleague would suggest. If you change the points and one of those fails, decide whether the rule or the expectation is wrong.
+
+## Lint and format
+
+[Biome](https://biomejs.dev/) checks and formats the JavaScript, CSS, HTML and JSON, and [pre-commit](https://pre-commit.com/) runs it with a few file checks and the tests before each commit. Install pre-commit (`uv tool install pre-commit` or `pipx install pre-commit`), then:
+
+```sh
+npm ci
+pre-commit install
+npm run check    # lint and test
+npm run format   # apply formatting and safe fixes
+```
+
+These tools are for development only. The published site still has no dependencies and no build step.
 
 ## Privacy
 
