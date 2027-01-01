@@ -1039,6 +1039,30 @@ details.guide summary {
   color: var(--on-forest);
 }
 
+/* ---------- Footer ---------- */
+.foot {
+  background: var(--forest);
+  color: var(--on-forest);
+  padding-inline: max(4vw, 16px);
+  font-size: 14.5px;
+}
+.foot :focus-visible {
+  outline-color: var(--blossom);
+}
+.foot ul {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 28px;
+  padding-block: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--on-forest) 22%, transparent);
+}
+.foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 /* ---------- Method details ---------- */
 dialog {
   width: min(860px, calc(100vw - 24px));
